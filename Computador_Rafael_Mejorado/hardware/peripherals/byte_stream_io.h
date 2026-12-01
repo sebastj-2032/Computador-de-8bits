@@ -10,197 +10,197 @@
 namespace bc8 {
 
 SC_MODULE(ByteStreamIO) {
-    static constexpr std::size_t FIFO_CAPACITY = 16;
+    static constexpr std::size_t CAPACIDAD_FIFO = 16;
 
-    static constexpr uint8_t PORT_RX_DATA = 0x00;
-    static constexpr uint8_t PORT_TX_DATA = 0x01;
-    static constexpr uint8_t PORT_STATUS = 0x02;
+    static constexpr uint8_t PUERTO_RX_DATOS = 0x00;
+    static constexpr uint8_t PUERTO_TX_DATOS = 0x01;
+    static constexpr uint8_t PUERTO_ESTADO = 0x02;
 
-    static constexpr uint8_t STATUS_RX_READY = 0x01;
-    static constexpr uint8_t STATUS_TX_READY = 0x02;
-    static constexpr uint8_t STATUS_RX_EOF = 0x04;
-    static constexpr uint8_t STATUS_RX_ERROR = 0x08;
-    static constexpr uint8_t STATUS_TX_ERROR = 0x10;
+    static constexpr uint8_t ESTADO_RX_LISTO = 0x01;
+    static constexpr uint8_t ESTADO_TX_LISTO = 0x02;
+    static constexpr uint8_t ESTADO_RX_EOF = 0x04;
+    static constexpr uint8_t ESTADO_RX_ERROR = 0x08;
+    static constexpr uint8_t ESTADO_TX_ERROR = 0x10;
 
     sc_in<bool> clk;
     sc_in<bool> reset;
 
-    sc_in<sc_dt::sc_uint<8>> port;
-    sc_in<data_t> cpu_write_data;
-    sc_in<bool> cpu_read_enable;
-    sc_in<bool> cpu_write_enable;
-    sc_out<data_t> cpu_read_data;
+    sc_in<sc_dt::sc_uint<8>> puerto;
+    sc_in<dato_t> dato_escritura_cpu;
+    sc_in<bool> habilitar_lectura_cpu;
+    sc_in<bool> habilitar_escritura_cpu;
+    sc_out<dato_t> dato_lectura_cpu;
 
-    std::array<uint8_t, FIFO_CAPACITY> rx_fifo_;
-    std::array<uint8_t, FIFO_CAPACITY> tx_fifo_;
-    std::size_t rx_head_;
-    std::size_t rx_tail_;
-    std::size_t rx_count_;
-    std::size_t tx_head_;
-    std::size_t tx_tail_;
-    std::size_t tx_count_;
-    bool input_eof_;
-    bool rx_error_;
-    bool tx_error_;
-    sc_event state_changed_event_;
+    std::array<uint8_t, CAPACIDAD_FIFO> fifo_rx_;
+    std::array<uint8_t, CAPACIDAD_FIFO> fifo_tx_;
+    std::size_t cabeza_rx_;
+    std::size_t cola_rx_;
+    std::size_t cuenta_rx_;
+    std::size_t cabeza_tx_;
+    std::size_t cola_tx_;
+    std::size_t cuenta_tx_;
+    bool entrada_eof_;
+    bool error_rx_;
+    bool error_tx_;
+    sc_event evento_estado_cambiado_;
 
     SC_HAS_PROCESS(ByteStreamIO);
 
-    explicit ByteStreamIO(sc_module_name name)
-        : sc_module(name),
-          rx_fifo_{{0}},
-          tx_fifo_{{0}},
-          rx_head_(0),
-          rx_tail_(0),
-          rx_count_(0),
-          tx_head_(0),
-          tx_tail_(0),
-          tx_count_(0),
-          input_eof_(false),
-          rx_error_(false),
-          tx_error_(false) {
-        SC_METHOD(tick);
+    explicit ByteStreamIO(sc_module_name nombre)
+        : sc_module(nombre),
+          fifo_rx_{{0}},
+          fifo_tx_{{0}},
+          cabeza_rx_(0),
+          cola_rx_(0),
+          cuenta_rx_(0),
+          cabeza_tx_(0),
+          cola_tx_(0),
+          cuenta_tx_(0),
+          entrada_eof_(false),
+          error_rx_(false),
+          error_tx_(false) {
+        SC_METHOD(tic);
         sensitive << clk.pos() << reset;
         dont_initialize();
 
-        SC_METHOD(drive_read_data);
-        sensitive << port << cpu_read_enable << state_changed_event_;
+        SC_METHOD(conducir_dato_lectura);
+        sensitive << puerto << habilitar_lectura_cpu << evento_estado_cambiado_;
     }
 
-    bool host_push_rx(uint8_t value) {
-        if (input_eof_ || rx_count_ == FIFO_CAPACITY) return false;
-        rx_fifo_[rx_tail_] = value;
-        rx_tail_ = (rx_tail_ + 1u) % FIFO_CAPACITY;
-        ++rx_count_;
-        state_changed_event_.notify(SC_ZERO_TIME);
+    bool anfitrion_encolar_rx(uint8_t valor) {
+        if (entrada_eof_ || cuenta_rx_ == CAPACIDAD_FIFO) return false;
+        fifo_rx_[cola_rx_] = valor;
+        cola_rx_ = (cola_rx_ + 1u) % CAPACIDAD_FIFO;
+        ++cuenta_rx_;
+        evento_estado_cambiado_.notify(SC_ZERO_TIME);
         return true;
     }
 
-    bool host_pop_tx(uint8_t& value) {
-        if (tx_count_ == 0) return false;
-        value = tx_fifo_[tx_head_];
-        tx_head_ = (tx_head_ + 1u) % FIFO_CAPACITY;
-        --tx_count_;
-        state_changed_event_.notify(SC_ZERO_TIME);
+    bool anfitrion_desencolar_tx(uint8_t& valor) {
+        if (cuenta_tx_ == 0) return false;
+        valor = fifo_tx_[cabeza_tx_];
+        cabeza_tx_ = (cabeza_tx_ + 1u) % CAPACIDAD_FIFO;
+        --cuenta_tx_;
+        evento_estado_cambiado_.notify(SC_ZERO_TIME);
         return true;
     }
 
-    void host_end_input() {
-        input_eof_ = true;
-        state_changed_event_.notify(SC_ZERO_TIME);
+    void anfitrion_fin_entrada() {
+        entrada_eof_ = true;
+        evento_estado_cambiado_.notify(SC_ZERO_TIME);
     }
 
-    void host_report_rx_error() {
-        rx_error_ = true;
-        state_changed_event_.notify(SC_ZERO_TIME);
+    void anfitrion_reportar_error_rx() {
+        error_rx_ = true;
+        evento_estado_cambiado_.notify(SC_ZERO_TIME);
     }
 
-    void host_report_tx_error() {
-        tx_error_ = true;
-        state_changed_event_.notify(SC_ZERO_TIME);
+    void anfitrion_reportar_error_tx() {
+        error_tx_ = true;
+        evento_estado_cambiado_.notify(SC_ZERO_TIME);
     }
 
-    std::size_t rx_size() const {
-        return rx_count_;
+    std::size_t tamano_rx() const {
+        return cuenta_rx_;
     }
 
-    std::size_t tx_size() const {
-        return tx_count_;
+    std::size_t tamano_tx() const {
+        return cuenta_tx_;
     }
 
-    uint8_t status() const {
-        uint8_t value = 0;
-        if (rx_count_ != 0) value |= STATUS_RX_READY;
-        if (tx_count_ < FIFO_CAPACITY) value |= STATUS_TX_READY;
-        if (input_eof_ && rx_count_ == 0) value |= STATUS_RX_EOF;
-        if (rx_error_) value |= STATUS_RX_ERROR;
-        if (tx_error_) value |= STATUS_TX_ERROR;
-        return value;
+    uint8_t estado() const {
+        uint8_t valor = 0;
+        if (cuenta_rx_ != 0) valor |= ESTADO_RX_LISTO;
+        if (cuenta_tx_ < CAPACIDAD_FIFO) valor |= ESTADO_TX_LISTO;
+        if (entrada_eof_ && cuenta_rx_ == 0) valor |= ESTADO_RX_EOF;
+        if (error_rx_) valor |= ESTADO_RX_ERROR;
+        if (error_tx_) valor |= ESTADO_TX_ERROR;
+        return valor;
     }
 
 private:
-    void reset_state() {
-        rx_fifo_.fill(0);
-        tx_fifo_.fill(0);
-        rx_head_ = 0;
-        rx_tail_ = 0;
-        rx_count_ = 0;
-        tx_head_ = 0;
-        tx_tail_ = 0;
-        tx_count_ = 0;
-        input_eof_ = false;
-        rx_error_ = false;
-        tx_error_ = false;
-        state_changed_event_.notify(SC_ZERO_TIME);
+    void reiniciar_estado() {
+        fifo_rx_.fill(0);
+        fifo_tx_.fill(0);
+        cabeza_rx_ = 0;
+        cola_rx_ = 0;
+        cuenta_rx_ = 0;
+        cabeza_tx_ = 0;
+        cola_tx_ = 0;
+        cuenta_tx_ = 0;
+        entrada_eof_ = false;
+        error_rx_ = false;
+        error_tx_ = false;
+        evento_estado_cambiado_.notify(SC_ZERO_TIME);
     }
 
-    void drive_read_data() {
-        if (!cpu_read_enable.read()) {
-            cpu_read_data.write(0);
+    void conducir_dato_lectura() {
+        if (!habilitar_lectura_cpu.read()) {
+            dato_lectura_cpu.write(0);
             return;
         }
 
-        switch ((uint8_t)port.read()) {
-            case PORT_RX_DATA:
-                cpu_read_data.write(rx_count_ == 0 ? 0 : rx_fifo_[rx_head_]);
+        switch ((uint8_t)puerto.read()) {
+            case PUERTO_RX_DATOS:
+                dato_lectura_cpu.write(cuenta_rx_ == 0 ? 0 : fifo_rx_[cabeza_rx_]);
                 break;
-            case PORT_STATUS:
-                cpu_read_data.write(status());
+            case PUERTO_ESTADO:
+                dato_lectura_cpu.write(estado());
                 break;
-            case PORT_TX_DATA:
+            case PUERTO_TX_DATOS:
             default:
-                cpu_read_data.write(0);
+                dato_lectura_cpu.write(0);
                 break;
         }
     }
 
-    void tick() {
+    void tic() {
         if (reset.read()) {
-            reset_state();
+            reiniciar_estado();
             return;
         }
         if (!clk.event() || !clk.read()) return;
 
-        const uint8_t selected_port = (uint8_t)port.read();
-        bool changed = false;
+        const uint8_t puerto_seleccionado = (uint8_t)puerto.read();
+        bool cambiado = false;
 
-        if (cpu_read_enable.read()) {
-            if (selected_port == PORT_RX_DATA) {
-                if (rx_count_ == 0) {
-                    rx_error_ = true;
+        if (habilitar_lectura_cpu.read()) {
+            if (puerto_seleccionado == PUERTO_RX_DATOS) {
+                if (cuenta_rx_ == 0) {
+                    error_rx_ = true;
                 } else {
-                    rx_head_ = (rx_head_ + 1u) % FIFO_CAPACITY;
-                    --rx_count_;
+                    cabeza_rx_ = (cabeza_rx_ + 1u) % CAPACIDAD_FIFO;
+                    --cuenta_rx_;
                 }
-                changed = true;
-            } else if (selected_port != PORT_STATUS) {
-                rx_error_ = true;
-                changed = true;
+                cambiado = true;
+            } else if (puerto_seleccionado != PUERTO_ESTADO) {
+                error_rx_ = true;
+                cambiado = true;
             }
         }
 
-        if (cpu_write_enable.read()) {
-            const uint8_t value = (uint8_t)cpu_write_data.read();
-            if (selected_port == PORT_TX_DATA) {
-                if (tx_count_ == FIFO_CAPACITY) {
-                    tx_error_ = true;
+        if (habilitar_escritura_cpu.read()) {
+            const uint8_t valor = (uint8_t)dato_escritura_cpu.read();
+            if (puerto_seleccionado == PUERTO_TX_DATOS) {
+                if (cuenta_tx_ == CAPACIDAD_FIFO) {
+                    error_tx_ = true;
                 } else {
-                    tx_fifo_[tx_tail_] = value;
-                    tx_tail_ = (tx_tail_ + 1u) % FIFO_CAPACITY;
-                    ++tx_count_;
+                    fifo_tx_[cola_tx_] = valor;
+                    cola_tx_ = (cola_tx_ + 1u) % CAPACIDAD_FIFO;
+                    ++cuenta_tx_;
                 }
-                changed = true;
-            } else if (selected_port == PORT_STATUS) {
-                if ((value & STATUS_RX_ERROR) != 0) rx_error_ = false;
-                if ((value & STATUS_TX_ERROR) != 0) tx_error_ = false;
-                changed = true;
+                cambiado = true;
+            } else if (puerto_seleccionado == PUERTO_ESTADO) {
+                if ((valor & ESTADO_RX_ERROR) != 0) error_rx_ = false;
+                if ((valor & ESTADO_TX_ERROR) != 0) error_tx_ = false;
+                cambiado = true;
             } else {
-                tx_error_ = true;
-                changed = true;
+                error_tx_ = true;
+                cambiado = true;
             }
         }
 
-        if (changed) state_changed_event_.notify(SC_ZERO_TIME);
+        if (cambiado) evento_estado_cambiado_.notify(SC_ZERO_TIME);
     }
 };
 

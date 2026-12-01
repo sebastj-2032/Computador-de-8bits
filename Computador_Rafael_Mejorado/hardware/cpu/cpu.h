@@ -11,1008 +11,1008 @@
 
 namespace bc8 {
 
-enum class CpuState : uint8_t {
-    IDLE = 0,
-    EXECUTE,
-    MEMORY_READ,
-    MEMORY_COMMIT,
-    MEMORY_WRITE,
-    PUSH_WRITE,
-    POP_READ,
-    POP_COMMIT,
-    CALL_HIGH,
-    CALL_LOW,
-    CALL_COMMIT,
-    RETURN_LOW,
-    RETURN_HIGH,
-    RETURN_COMMIT,
-    IO_READ,
-    IO_READ_COMMIT,
-    IO_WRITE,
-    HALTED
+enum class EstadoCpu : uint8_t {
+    INACTIVA = 0,
+    EJECUTAR,
+    LEER_MEMORIA,
+    CONFIRMAR_MEMORIA,
+    ESCRIBIR_MEMORIA,
+    ESCRIBIR_PILA,
+    LEER_PILA,
+    CONFIRMAR_PILA,
+    LLAMADA_ALTA,
+    LLAMADA_BAJA,
+    CONFIRMAR_LLAMADA,
+    RETORNO_BAJO,
+    RETORNO_ALTO,
+    CONFIRMAR_RETORNO,
+    LEER_IO,
+    CONFIRMAR_LEER_IO,
+    ESCRIBIR_IO,
+    DETENIDA
 };
 
-enum class FetchState : uint8_t {
-    WAIT_SLOT = 0,
-    FETCH_FIRST,
-    FETCH_SECOND,
-    FETCH_THIRD
+enum class EstadoBusqueda : uint8_t {
+    ESPERAR_RANURA = 0,
+    BUSCAR_PRIMERO,
+    BUSCAR_SEGUNDO,
+    BUSCAR_TERCERO
 };
 
 SC_MODULE(Cpu) {
     sc_in<bool> clk;
     sc_in<bool> reset;
 
-    sc_out<addr_t> instruction_address;
-    sc_in<data_t> instruction_data;
+    sc_out<direccion_t> direccion_instruccion;
+    sc_in<dato_t> dato_instruccion;
 
-    sc_out<addr_t> data_address;
-    sc_out<data_t> data_write_data;
-    sc_out<bool> data_read_enable;
-    sc_out<bool> data_write_enable;
-    sc_in<data_t> data_read_data;
+    sc_out<direccion_t> direccion_datos;
+    sc_out<dato_t> dato_escritura_datos;
+    sc_out<bool> habilitar_lectura_datos;
+    sc_out<bool> habilitar_escritura_datos;
+    sc_in<dato_t> dato_lectura_datos;
 
-    sc_out<sc_dt::sc_uint<8>> io_port;
-    sc_out<data_t> io_write_data;
-    sc_out<bool> io_read_enable;
-    sc_out<bool> io_write_enable;
-    sc_in<data_t> io_read_data;
+    sc_out<sc_dt::sc_uint<8>> puerto_io;
+    sc_out<dato_t> dato_escritura_io;
+    sc_out<bool> habilitar_lectura_io;
+    sc_out<bool> habilitar_escritura_io;
+    sc_in<dato_t> dato_lectura_io;
 
-    sc_out<bool> halted;
-    sc_out<bool> instruction_error;
-    sc_out<bool> instruction_address_error;
-    sc_out<bool> stack_error;
+    sc_out<bool> detenida;
+    sc_out<bool> error_instruccion;
+    sc_out<bool> error_direccion_instruccion;
+    sc_out<bool> error_pila;
 
     // Puertos opcionales para integracion binucleo (bus compartido, MMU e IRQ).
     // Si no se conectan, before_end_of_elaboration() los enlaza a valores por defecto.
-    static constexpr uint16_t INT_VECTOR = 0x002;
-    sc_in<bool>  bus_grant{"bus_grant"};
-    sc_in<bool>  bus_fault{"bus_fault"};
+    static constexpr uint16_t VECTOR_INT = 0x002;
+    sc_in<bool>  concesion_bus{"concesion_bus"};
+    sc_in<bool>  fallo_bus{"fallo_bus"};
     sc_in<bool>  irq{"irq"};
     sc_out<bool> iack{"iack"};
 
-    sc_signal<bool> default_bus_grant_{"default_bus_grant"};
-    sc_signal<bool> default_bus_fault_{"default_bus_fault"};
-    sc_signal<bool> default_irq_{"default_irq"};
-    sc_signal<bool> default_iack_{"default_iack"};
+    sc_signal<bool> bus_grant_predeterminado_{"default_bus_grant"};
+    sc_signal<bool> bus_fault_predeterminado_{"default_bus_fault"};
+    sc_signal<bool> irq_predeterminado_{"default_irq"};
+    sc_signal<bool> iack_predeterminado_{"default_iack"};
 
-    uint64_t bus_stalls = 0;
-    uint64_t bus_accesses = 0;
-    uint64_t instructions_retired = 0;
+    uint64_t paradas_bus = 0;
+    uint64_t accesos_bus = 0;
+    uint64_t instrucciones_retiradas = 0;
 
-    RegisterBank registers;
-    Alu8 alu;
+    BancoRegistros registros;
+    Alu8 operacion_alu;
 
-    sc_signal<sc_dt::sc_uint<5>> state;
-    sc_signal<sc_dt::sc_uint<2>> fetch_state;
-    sc_signal<addr_t> fetch_pc_signal;
-    sc_signal<bool> execute_packet_toggle_signal;
+    sc_signal<sc_dt::sc_uint<5>> estado;
+    sc_signal<sc_dt::sc_uint<2>> estado_busqueda;
+    sc_signal<direccion_t> senal_pc_busqueda;
+    sc_signal<bool> senal_alternar_paquete_ejecucion;
 
-    sc_signal<reg_id_t> r_read1_idx_sig;
-    sc_signal<data_t> r_read1_data_sig;
-    sc_signal<reg_id_t> r_read2_idx_sig;
-    sc_signal<data_t> r_read2_data_sig;
-    sc_signal<reg_id_t> r_write_idx_sig;
-    sc_signal<data_t> r_write_data_sig;
-    sc_signal<bool> r_write_enable_sig;
+    sc_signal<id_reg_t> r_indice_lectura1_senal;
+    sc_signal<dato_t> r_dato_lectura1_senal;
+    sc_signal<id_reg_t> r_indice_lectura2_senal;
+    sc_signal<dato_t> r_dato_lectura2_senal;
+    sc_signal<id_reg_t> r_indice_escritura_senal;
+    sc_signal<dato_t> r_dato_escritura_senal;
+    sc_signal<bool> r_habilitar_escritura_senal;
 
-    sc_signal<bool> ar_read_idx_sig;
-    sc_signal<addr_t> ar_read_data_sig;
-    sc_signal<bool> ar_write_idx_sig;
-    sc_signal<addr_t> ar_write_data_sig;
-    sc_signal<bool> ar_write_enable_sig;
+    sc_signal<bool> ar_indice_lectura_senal;
+    sc_signal<direccion_t> ar_dato_lectura_senal;
+    sc_signal<bool> ar_indice_escritura_senal;
+    sc_signal<direccion_t> ar_dato_escritura_senal;
+    sc_signal<bool> ar_habilitar_escritura_senal;
 
-    sc_signal<addr_t> sp_sig;
-    sc_signal<addr_t> sp_write_data_sig;
-    sc_signal<bool> sp_write_enable_sig;
-    sc_signal<bool> sp_inc_sig;
-    sc_signal<bool> sp_dec_sig;
+    sc_signal<direccion_t> sp_senal;
+    sc_signal<direccion_t> sp_dato_escritura_senal;
+    sc_signal<bool> sp_habilitar_escritura_senal;
+    sc_signal<bool> sp_incremento_senal;
+    sc_signal<bool> sp_decremento_senal;
 
-    sc_signal<addr_t> pc_sig;
-    sc_signal<addr_t> pc_write_data_sig;
-    sc_signal<bool> pc_write_enable_sig;
-    sc_signal<bool> pc_inc_sig;
+    sc_signal<direccion_t> pc_senal;
+    sc_signal<direccion_t> pc_dato_escritura_senal;
+    sc_signal<bool> pc_habilitar_escritura_senal;
+    sc_signal<bool> pc_incremento_senal;
 
-    sc_signal<bool> flag_z_sig;
-    sc_signal<bool> flag_c_sig;
-    sc_signal<bool> flag_n_sig;
-    sc_signal<bool> flag_v_sig;
-    sc_signal<bool> flag_z_in_sig;
-    sc_signal<bool> flag_c_in_sig;
-    sc_signal<bool> flag_n_in_sig;
-    sc_signal<bool> flag_v_in_sig;
-    sc_signal<bool> flags_write_enable_sig;
+    sc_signal<bool> bandera_z_senal;
+    sc_signal<bool> bandera_c_senal;
+    sc_signal<bool> bandera_n_senal;
+    sc_signal<bool> bandera_v_senal;
+    sc_signal<bool> bandera_z_entrada_senal;
+    sc_signal<bool> bandera_c_entrada_senal;
+    sc_signal<bool> bandera_n_entrada_senal;
+    sc_signal<bool> bandera_v_entrada_senal;
+    sc_signal<bool> habilitar_escritura_banderas_senal;
 
-    sc_signal<alu_op_t> alu_op_sig;
-    sc_signal<data_t> alu_result_sig;
-    sc_signal<bool> alu_flag_z_sig;
-    sc_signal<bool> alu_flag_c_sig;
-    sc_signal<bool> alu_flag_n_sig;
+    sc_signal<op_alu_t> op_alu_senal;
+    sc_signal<dato_t> resultado_alu_senal;
+    sc_signal<bool> bandera_z_alu_senal;
+    sc_signal<bool> bandera_c_alu_senal;
+    sc_signal<bool> bandera_n_alu_senal;
 
-    std::array<uint8_t, 3> instruction_bytes_;
-    uint8_t instruction_length_;
-    uint16_t instruction_pc_;
-    uint16_t return_address_;
-    uint16_t return_target_;
-    uint8_t saved_data_;
-    uint8_t return_low_;
-    uint8_t return_high_;
-    isa::DecodedInstruction decoded_;
-    struct PipelineEntry {
-        bool valid;
+    std::array<uint8_t, 3> bytes_instruccion_;
+    uint8_t longitud_instruccion_;
+    uint16_t pc_instruccion_;
+    uint16_t direccion_retorno_;
+    uint16_t destino_retorno_;
+    uint8_t dato_guardado_;
+    uint8_t retorno_bajo_;
+    uint8_t retorno_alto_;
+    isa::InstruccionDecodificada decodificada_;
+    struct EntradaPipeline {
+        bool valida;
         uint16_t pc;
-        uint8_t length;
+        uint8_t longitud;
         std::array<uint8_t, 3> bytes;
-        isa::DecodedInstruction instruction;
+        isa::InstruccionDecodificada instruccion;
 
-        PipelineEntry()
-            : valid(false), pc(0), length(0), bytes{{0, 0, 0}},
-              instruction() {}
+        EntradaPipeline()
+            : valida(false), pc(0), longitud(0), bytes{{0, 0, 0}},
+              instruccion() {}
     };
-    std::array<uint8_t, 3> fetch_bytes_;
-    uint8_t fetch_length_;
-    uint16_t fetch_instruction_pc_;
-    PipelineEntry fetch_decode_entry_;
-    bool execute_packet_toggle_;
-    bool pipeline_enabled_;
-    bool instruction_error_;
-    bool instruction_address_error_;
-    bool stack_error_;
-    bool memory_fault_;
+    std::array<uint8_t, 3> bytes_busqueda_;
+    uint8_t longitud_busqueda_;
+    uint16_t pc_instruccion_busqueda_;
+    EntradaPipeline entrada_decodificacion_busqueda_;
+    bool alternar_paquete_ejecucion_;
+    bool pipeline_habilitado_;
+    bool error_instruccion_;
+    bool error_direccion_instruccion_;
+    bool error_pila_;
+    bool fallo_memoria_;
 
     void before_end_of_elaboration() override {
-        default_bus_grant_.write(true);
-        default_bus_fault_.write(false);
-        default_irq_.write(false);
-        if (bus_grant.bind_count() == 0) bus_grant(default_bus_grant_);
-        if (bus_fault.bind_count() == 0) bus_fault(default_bus_fault_);
-        if (irq.bind_count() == 0)       irq(default_irq_);
-        if (iack.bind_count() == 0)      iack(default_iack_);
+        bus_grant_predeterminado_.write(true);
+        bus_fault_predeterminado_.write(false);
+        irq_predeterminado_.write(false);
+        if (concesion_bus.bind_count() == 0) concesion_bus(bus_grant_predeterminado_);
+        if (fallo_bus.bind_count() == 0) fallo_bus(bus_fault_predeterminado_);
+        if (irq.bind_count() == 0)       irq(irq_predeterminado_);
+        if (iack.bind_count() == 0)      iack(iack_predeterminado_);
     }
 
     SC_HAS_PROCESS(Cpu);
 
     // Disabling overlap provides the serialized reference mode used by tests.
-    explicit Cpu(sc_module_name name, bool pipeline_enabled = true)
-        : sc_module(name),
-          registers("registers"),
-          alu("alu"),
-          instruction_bytes_{{0, 0, 0}},
-          instruction_length_(0),
-          instruction_pc_(0),
-          return_address_(0),
-          return_target_(0),
-          saved_data_(0),
-          return_low_(0),
-          return_high_(0),
-          decoded_(),
-          fetch_bytes_{{0, 0, 0}},
-          fetch_length_(0),
-          fetch_instruction_pc_(0),
-          fetch_decode_entry_(),
-          execute_packet_toggle_(false),
-          pipeline_enabled_(pipeline_enabled),
-          instruction_error_(false),
-          instruction_address_error_(false),
-          stack_error_(false),
-          memory_fault_(false) {
-        bind_registers();
-        bind_alu();
+    explicit Cpu(sc_module_name nombre, bool pipeline_habilitado = true)
+        : sc_module(nombre),
+          registros("registers"),
+          operacion_alu("alu"),
+          bytes_instruccion_{{0, 0, 0}},
+          longitud_instruccion_(0),
+          pc_instruccion_(0),
+          direccion_retorno_(0),
+          destino_retorno_(0),
+          dato_guardado_(0),
+          retorno_bajo_(0),
+          retorno_alto_(0),
+          decodificada_(),
+          bytes_busqueda_{{0, 0, 0}},
+          longitud_busqueda_(0),
+          pc_instruccion_busqueda_(0),
+          entrada_decodificacion_busqueda_(),
+          alternar_paquete_ejecucion_(false),
+          pipeline_habilitado_(pipeline_habilitado),
+          error_instruccion_(false),
+          error_direccion_instruccion_(false),
+          error_pila_(false),
+          fallo_memoria_(false) {
+        conectar_registros();
+        conectar_alu();
 
-        SC_METHOD(tick);
+        SC_METHOD(tic);
         sensitive << clk.pos() << reset.pos();
         dont_initialize();
 
-        SC_METHOD(drive_outputs);
-        sensitive << state << fetch_state << fetch_pc_signal
-                  << execute_packet_toggle_signal << reset << pc_sig << sp_sig
-                  << r_read1_data_sig << r_read2_data_sig << ar_read_data_sig
-                  << flag_z_sig << flag_c_sig
-                  << alu_result_sig << alu_flag_z_sig << alu_flag_c_sig << alu_flag_n_sig
-                  << data_read_data << io_read_data
-                  << bus_grant << bus_fault;
+        SC_METHOD(conducir_salidas);
+        sensitive << estado << estado_busqueda << senal_pc_busqueda
+                  << senal_alternar_paquete_ejecucion << reset << pc_senal << sp_senal
+                  << r_dato_lectura1_senal << r_dato_lectura2_senal << ar_dato_lectura_senal
+                  << bandera_z_senal << bandera_c_senal
+                  << resultado_alu_senal << bandera_z_alu_senal << bandera_c_alu_senal << bandera_n_alu_senal
+                  << dato_lectura_datos << dato_lectura_io
+                  << concesion_bus << fallo_bus;
     }
 
-    bool memory_fault() const { return memory_fault_; }
+    bool fallo_memoria() const { return fallo_memoria_; }
 
-    uint8_t read_register(uint8_t index) const {
-        return registers.read_r(index);
+    uint8_t leer_registro(uint8_t indice) const {
+        return registros.leer_r(indice);
     }
 
-    uint16_t read_address_register(uint8_t index) const {
-        return registers.read_ar(index);
+    uint16_t leer_registro_direccion(uint8_t indice) const {
+        return registros.leer_ar(indice);
     }
 
-    uint16_t read_stack_pointer() const {
-        return registers.read_sp();
+    uint16_t leer_puntero_pila() const {
+        return registros.leer_sp();
     }
 
-    uint16_t read_program_counter() const {
-        return registers.read_pc();
+    uint16_t leer_contador_programa() const {
+        return registros.leer_pc();
     }
 
-    Flags read_status_flags() const {
-        return registers.read_flags();
+    Banderas leer_banderas_estado() const {
+        return registros.leer_banderas();
     }
 
 private:
-    static CpuState current_state(const sc_signal<sc_dt::sc_uint<5>>& signal) {
-        return static_cast<CpuState>(signal.read().to_uint());
+    static EstadoCpu estado_actual(const sc_signal<sc_dt::sc_uint<5>>& senal) {
+        return static_cast<EstadoCpu>(senal.read().to_uint());
     }
 
-    void set_state(CpuState next) {
-        state.write(static_cast<uint8_t>(next));
+    void establecer_estado(EstadoCpu siguiente) {
+        estado.write(static_cast<uint8_t>(siguiente));
     }
 
-    static FetchState current_fetch_state(
-        const sc_signal<sc_dt::sc_uint<2>>& signal) {
-        return static_cast<FetchState>(signal.read().to_uint());
+    static EstadoBusqueda estado_busqueda_actual(
+        const sc_signal<sc_dt::sc_uint<2>>& senal) {
+        return static_cast<EstadoBusqueda>(senal.read().to_uint());
     }
 
-    void set_fetch_state(FetchState next) {
-        fetch_state.write(static_cast<uint8_t>(next));
+    void establecer_estado_busqueda(EstadoBusqueda siguiente) {
+        estado_busqueda.write(static_cast<uint8_t>(siguiente));
     }
 
-    void set_fetch_pc(uint16_t value) {
-        fetch_pc_signal.write((addr_t)(value & ADDR_MASK));
+    void establecer_pc_busqueda(uint16_t valor) {
+        senal_pc_busqueda.write((direccion_t)(valor & MASCARA_DIRECCION));
     }
 
-    void bind_registers() {
-        registers.clk(clk);
-        registers.reset(reset);
+    void conectar_registros() {
+        registros.clk(clk);
+        registros.reset(reset);
 
-        registers.r_read1_idx(r_read1_idx_sig);
-        registers.r_read1_data(r_read1_data_sig);
-        registers.r_read2_idx(r_read2_idx_sig);
-        registers.r_read2_data(r_read2_data_sig);
-        registers.r_write_idx(r_write_idx_sig);
-        registers.r_write_data(r_write_data_sig);
-        registers.r_write_en(r_write_enable_sig);
+        registros.r_indice_lectura1(r_indice_lectura1_senal);
+        registros.r_dato_lectura1(r_dato_lectura1_senal);
+        registros.r_indice_lectura2(r_indice_lectura2_senal);
+        registros.r_dato_lectura2(r_dato_lectura2_senal);
+        registros.r_indice_escritura(r_indice_escritura_senal);
+        registros.r_dato_escritura(r_dato_escritura_senal);
+        registros.r_habilitar_escritura(r_habilitar_escritura_senal);
 
-        registers.ar_read_idx(ar_read_idx_sig);
-        registers.ar_read_data(ar_read_data_sig);
-        registers.ar_write_idx(ar_write_idx_sig);
-        registers.ar_write_data(ar_write_data_sig);
-        registers.ar_write_en(ar_write_enable_sig);
+        registros.ar_indice_lectura(ar_indice_lectura_senal);
+        registros.ar_dato_lectura(ar_dato_lectura_senal);
+        registros.ar_indice_escritura(ar_indice_escritura_senal);
+        registros.ar_dato_escritura(ar_dato_escritura_senal);
+        registros.ar_habilitar_escritura(ar_habilitar_escritura_senal);
 
-        registers.sp_out(sp_sig);
-        registers.sp_in(sp_write_data_sig);
-        registers.sp_write_en(sp_write_enable_sig);
-        registers.sp_inc(sp_inc_sig);
-        registers.sp_dec(sp_dec_sig);
+        registros.sp_salida(sp_senal);
+        registros.sp_entrada(sp_dato_escritura_senal);
+        registros.sp_habilitar_escritura(sp_habilitar_escritura_senal);
+        registros.sp_incremento(sp_incremento_senal);
+        registros.sp_decremento(sp_decremento_senal);
 
-        registers.pc_out(pc_sig);
-        registers.pc_in(pc_write_data_sig);
-        registers.pc_write_en(pc_write_enable_sig);
-        registers.pc_inc(pc_inc_sig);
+        registros.pc_salida(pc_senal);
+        registros.pc_entrada(pc_dato_escritura_senal);
+        registros.pc_habilitar_escritura(pc_habilitar_escritura_senal);
+        registros.pc_incremento(pc_incremento_senal);
 
-        registers.flag_z_out(flag_z_sig);
-        registers.flag_c_out(flag_c_sig);
-        registers.flag_n_out(flag_n_sig);
-        registers.flag_v_out(flag_v_sig);
-        registers.flag_z_in(flag_z_in_sig);
-        registers.flag_c_in(flag_c_in_sig);
-        registers.flag_n_in(flag_n_in_sig);
-        registers.flag_v_in(flag_v_in_sig);
-        registers.flags_write_en(flags_write_enable_sig);
+        registros.bandera_z_salida(bandera_z_senal);
+        registros.bandera_c_salida(bandera_c_senal);
+        registros.bandera_n_salida(bandera_n_senal);
+        registros.bandera_v_salida(bandera_v_senal);
+        registros.bandera_z_entrada(bandera_z_entrada_senal);
+        registros.bandera_c_entrada(bandera_c_entrada_senal);
+        registros.bandera_n_entrada(bandera_n_entrada_senal);
+        registros.bandera_v_entrada(bandera_v_entrada_senal);
+        registros.habilitar_escritura_banderas(habilitar_escritura_banderas_senal);
     }
 
-    void bind_alu() {
-        alu.operand_a(r_read1_data_sig);
-        alu.operand_b(r_read2_data_sig);
-        alu.alu_op(alu_op_sig);
-        alu.result(alu_result_sig);
-        alu.flag_z(alu_flag_z_sig);
-        alu.flag_c(alu_flag_c_sig);
-        alu.flag_n(alu_flag_n_sig);
+    void conectar_alu() {
+        operacion_alu.operando_a(r_dato_lectura1_senal);
+        operacion_alu.operando_b(r_dato_lectura2_senal);
+        operacion_alu.op_alu(op_alu_senal);
+        operacion_alu.resultado(resultado_alu_senal);
+        operacion_alu.bandera_z(bandera_z_alu_senal);
+        operacion_alu.bandera_c(bandera_c_alu_senal);
+        operacion_alu.bandera_n(bandera_n_alu_senal);
     }
 
-    void set_defaults() {
-        instruction_address.write(0);
+    void establecer_predeterminados() {
+        direccion_instruccion.write(0);
 
-        r_read1_idx_sig.write(0);
-        r_read2_idx_sig.write(0);
-        r_write_idx_sig.write(0);
-        r_write_data_sig.write(0);
-        r_write_enable_sig.write(false);
+        r_indice_lectura1_senal.write(0);
+        r_indice_lectura2_senal.write(0);
+        r_indice_escritura_senal.write(0);
+        r_dato_escritura_senal.write(0);
+        r_habilitar_escritura_senal.write(false);
 
-        ar_read_idx_sig.write(false);
-        ar_write_idx_sig.write(false);
-        ar_write_data_sig.write(0);
-        ar_write_enable_sig.write(false);
+        ar_indice_lectura_senal.write(false);
+        ar_indice_escritura_senal.write(false);
+        ar_dato_escritura_senal.write(0);
+        ar_habilitar_escritura_senal.write(false);
 
-        sp_write_data_sig.write(0);
-        sp_write_enable_sig.write(false);
-        sp_inc_sig.write(false);
-        sp_dec_sig.write(false);
+        sp_dato_escritura_senal.write(0);
+        sp_habilitar_escritura_senal.write(false);
+        sp_incremento_senal.write(false);
+        sp_decremento_senal.write(false);
 
-        pc_write_data_sig.write(0);
-        pc_write_enable_sig.write(false);
-        pc_inc_sig.write(false);
+        pc_dato_escritura_senal.write(0);
+        pc_habilitar_escritura_senal.write(false);
+        pc_incremento_senal.write(false);
 
-        flag_z_in_sig.write(false);
-        flag_c_in_sig.write(false);
-        flag_n_in_sig.write(false);
-        flag_v_in_sig.write(false);
-        flags_write_enable_sig.write(false);
+        bandera_z_entrada_senal.write(false);
+        bandera_c_entrada_senal.write(false);
+        bandera_n_entrada_senal.write(false);
+        bandera_v_entrada_senal.write(false);
+        habilitar_escritura_banderas_senal.write(false);
 
-        alu_op_sig.write(ALU_ADD);
+        op_alu_senal.write(ALU_ADD);
 
-        data_address.write(0);
-        data_write_data.write(0);
-        data_read_enable.write(false);
-        data_write_enable.write(false);
+        direccion_datos.write(0);
+        dato_escritura_datos.write(0);
+        habilitar_lectura_datos.write(false);
+        habilitar_escritura_datos.write(false);
 
-        io_port.write(0);
-        io_write_data.write(0);
-        io_read_enable.write(false);
-        io_write_enable.write(false);
+        puerto_io.write(0);
+        dato_escritura_io.write(0);
+        habilitar_lectura_io.write(false);
+        habilitar_escritura_io.write(false);
     }
 
-    void write_next_pc(uint16_t value) {
-        pc_write_data_sig.write((addr_t)(value & ADDR_MASK));
-        pc_write_enable_sig.write(true);
+    void escribir_siguiente_pc(uint16_t valor) {
+        pc_dato_escritura_senal.write((direccion_t)(valor & MASCARA_DIRECCION));
+        pc_habilitar_escritura_senal.write(true);
     }
 
-    void set_alu_operation(isa::AluOp8 operation) {
-        AluOp hardware_operation = ALU_ADD;
-        if (isa::to_hardware_alu_op(operation, hardware_operation)) {
-            alu_op_sig.write(hardware_operation);
+    void establecer_operacion_alu(isa::OperacionAlu8 operacion) {
+        OperacionAlu operacion_hardware = ALU_ADD;
+        if (isa::a_operacion_alu_hardware(operacion, operacion_hardware)) {
+            op_alu_senal.write(operacion_hardware);
         }
     }
 
-    bool branch_taken(isa::Op op) const {
+    bool salto_tomado(isa::Operacion op) const {
         switch (op) {
-            case isa::Op::JMP: return true;
-            case isa::Op::JZ:  return flag_z_sig.read();
-            case isa::Op::JNZ: return !flag_z_sig.read();
-            case isa::Op::JC:  return flag_c_sig.read();
-            case isa::Op::JNC: return !flag_c_sig.read();
+            case isa::Operacion::JMP: return true;
+            case isa::Operacion::JZ:  return bandera_z_senal.read();
+            case isa::Operacion::JNZ: return !bandera_z_senal.read();
+            case isa::Operacion::JC:  return bandera_c_senal.read();
+            case isa::Operacion::JNC: return !bandera_c_senal.read();
             default:           return false;
         }
     }
 
-    void drive_execute() {
-        const uint16_t sequential_pc =
-            static_cast<uint16_t>(instruction_pc_ + decoded_.length);
+    void conducir_ejecucion() {
+        const uint16_t pc_secuencial =
+            static_cast<uint16_t>(pc_instruccion_ + decodificada_.longitud);
 
-        switch (decoded_.op) {
-            case isa::Op::ALU:
-                r_read1_idx_sig.write(decoded_.rd);
-                r_read2_idx_sig.write(decoded_.rs);
-                set_alu_operation(decoded_.alu);
-                r_write_idx_sig.write(decoded_.rd);
-                r_write_data_sig.write(alu_result_sig.read());
-                r_write_enable_sig.write(decoded_.writeback);
-                flag_z_in_sig.write(alu_flag_z_sig.read());
-                flag_c_in_sig.write(alu_flag_c_sig.read());
-                flag_n_in_sig.write(alu_flag_n_sig.read());
-                flags_write_enable_sig.write(true);
-                write_next_pc(sequential_pc);
+        switch (decodificada_.op) {
+            case isa::Operacion::ALU:
+                r_indice_lectura1_senal.write(decodificada_.rd);
+                r_indice_lectura2_senal.write(decodificada_.rs);
+                establecer_operacion_alu(decodificada_.operacion_alu);
+                r_indice_escritura_senal.write(decodificada_.rd);
+                r_dato_escritura_senal.write(resultado_alu_senal.read());
+                r_habilitar_escritura_senal.write(decodificada_.escritura_registro);
+                bandera_z_entrada_senal.write(bandera_z_alu_senal.read());
+                bandera_c_entrada_senal.write(bandera_c_alu_senal.read());
+                bandera_n_entrada_senal.write(bandera_n_alu_senal.read());
+                habilitar_escritura_banderas_senal.write(true);
+                escribir_siguiente_pc(pc_secuencial);
                 break;
 
-            case isa::Op::INC:
-            case isa::Op::DEC:
-            case isa::Op::NOT:
-                r_read1_idx_sig.write(decoded_.rd);
-                r_write_idx_sig.write(decoded_.rd);
-                r_write_data_sig.write(alu_result_sig.read());
-                r_write_enable_sig.write(true);
-                if (decoded_.op == isa::Op::INC || decoded_.op == isa::Op::DEC) {
-                    r_read2_idx_sig.write(0);
-                    alu_op_sig.write(decoded_.op == isa::Op::INC ? ALU_INC : ALU_DEC);
+            case isa::Operacion::INC:
+            case isa::Operacion::DEC:
+            case isa::Operacion::NOT:
+                r_indice_lectura1_senal.write(decodificada_.rd);
+                r_indice_escritura_senal.write(decodificada_.rd);
+                r_dato_escritura_senal.write(resultado_alu_senal.read());
+                r_habilitar_escritura_senal.write(true);
+                if (decodificada_.op == isa::Operacion::INC || decodificada_.op == isa::Operacion::DEC) {
+                    r_indice_lectura2_senal.write(0);
+                    op_alu_senal.write(decodificada_.op == isa::Operacion::INC ? ALU_INC : ALU_DEC);
                 } else {
-                    alu_op_sig.write(ALU_NOT);
+                    op_alu_senal.write(ALU_NOT);
                 }
-                flag_z_in_sig.write(alu_flag_z_sig.read());
-                flag_c_in_sig.write(alu_flag_c_sig.read());
-                flag_n_in_sig.write(alu_flag_n_sig.read());
-                flags_write_enable_sig.write(true);
-                write_next_pc(sequential_pc);
+                bandera_z_entrada_senal.write(bandera_z_alu_senal.read());
+                bandera_c_entrada_senal.write(bandera_c_alu_senal.read());
+                bandera_n_entrada_senal.write(bandera_n_alu_senal.read());
+                habilitar_escritura_banderas_senal.write(true);
+                escribir_siguiente_pc(pc_secuencial);
                 break;
 
-            case isa::Op::MOV:
-                r_read1_idx_sig.write(decoded_.rs);
-                r_write_idx_sig.write(decoded_.rd);
-                r_write_data_sig.write(r_read1_data_sig.read());
-                r_write_enable_sig.write(true);
-                write_next_pc(sequential_pc);
+            case isa::Operacion::MOV:
+                r_indice_lectura1_senal.write(decodificada_.rs);
+                r_indice_escritura_senal.write(decodificada_.rd);
+                r_dato_escritura_senal.write(r_dato_lectura1_senal.read());
+                r_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc(pc_secuencial);
                 break;
 
-            case isa::Op::LDI:
-                r_write_idx_sig.write(decoded_.rd);
-                r_write_data_sig.write(decoded_.imm8);
-                r_write_enable_sig.write(true);
-                write_next_pc(sequential_pc);
+            case isa::Operacion::LDI:
+                r_indice_escritura_senal.write(decodificada_.rd);
+                r_dato_escritura_senal.write(decodificada_.inm8);
+                r_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc(pc_secuencial);
                 break;
 
-            case isa::Op::LDI10_AR0:
-            case isa::Op::LDI10_AR1:
-                ar_write_idx_sig.write(decoded_.op == isa::Op::LDI10_AR1);
-                ar_write_data_sig.write(decoded_.addr10);
-                ar_write_enable_sig.write(true);
-                write_next_pc(sequential_pc);
+            case isa::Operacion::LDI10_AR0:
+            case isa::Operacion::LDI10_AR1:
+                ar_indice_escritura_senal.write(decodificada_.op == isa::Operacion::LDI10_AR1);
+                ar_dato_escritura_senal.write(decodificada_.dir10);
+                ar_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc(pc_secuencial);
                 break;
 
-            case isa::Op::INC_AR:
-                ar_read_idx_sig.write(decoded_.ar != 0);
-                ar_write_idx_sig.write(decoded_.ar != 0);
-                ar_write_data_sig.write(
-                    (addr_t)((ar_read_data_sig.read() + 1u) & ADDR_MASK));
-                ar_write_enable_sig.write(true);
-                write_next_pc(sequential_pc);
+            case isa::Operacion::INC_AR:
+                ar_indice_lectura_senal.write(decodificada_.ar != 0);
+                ar_indice_escritura_senal.write(decodificada_.ar != 0);
+                ar_dato_escritura_senal.write(
+                    (direccion_t)((ar_dato_lectura_senal.read() + 1u) & MASCARA_DIRECCION));
+                ar_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc(pc_secuencial);
                 break;
 
-            case isa::Op::JMP:
-            case isa::Op::JZ:
-            case isa::Op::JNZ:
-            case isa::Op::JC:
-            case isa::Op::JNC:
-                write_next_pc(branch_taken(decoded_.op) ? decoded_.addr10 : sequential_pc);
+            case isa::Operacion::JMP:
+            case isa::Operacion::JZ:
+            case isa::Operacion::JNZ:
+            case isa::Operacion::JC:
+            case isa::Operacion::JNC:
+                escribir_siguiente_pc(salto_tomado(decodificada_.op) ? decodificada_.dir10 : pc_secuencial);
                 break;
 
-            case isa::Op::NOP:
-                write_next_pc(sequential_pc);
+            case isa::Operacion::NOP:
+                escribir_siguiente_pc(pc_secuencial);
                 break;
 
-            case isa::Op::LOAD_IND:
-                ar_read_idx_sig.write(decoded_.ar != 0);
+            case isa::Operacion::LOAD_IND:
+                ar_indice_lectura_senal.write(decodificada_.ar != 0);
                 break;
 
-            case isa::Op::LOAD_DIR:
-            case isa::Op::STORE_IND:
-            case isa::Op::STORE_DIR:
-            case isa::Op::POP:
-            case isa::Op::RET:
-            case isa::Op::CALL:
-            case isa::Op::IN_PORT:
-            case isa::Op::OUT_PORT:
-            case isa::Op::HALT:
-            case isa::Op::INVALID:
+            case isa::Operacion::LOAD_DIR:
+            case isa::Operacion::STORE_IND:
+            case isa::Operacion::STORE_DIR:
+            case isa::Operacion::POP:
+            case isa::Operacion::RET:
+            case isa::Operacion::CALL:
+            case isa::Operacion::IN_PORT:
+            case isa::Operacion::OUT_PORT:
+            case isa::Operacion::HALT:
+            case isa::Operacion::INVALIDA:
                 break;
 
-            case isa::Op::PUSH:
-                r_read1_idx_sig.write(decoded_.rs);
+            case isa::Operacion::PUSH:
+                r_indice_lectura1_senal.write(decodificada_.rs);
                 break;
         }
     }
 
-    void drive_outputs() {
-        set_defaults();
-        halted.write(false);
-        instruction_error.write(instruction_error_);
-        instruction_address_error.write(instruction_address_error_);
-        stack_error.write(stack_error_);
+    void conducir_salidas() {
+        establecer_predeterminados();
+        detenida.write(false);
+        error_instruccion.write(error_instruccion_);
+        error_direccion_instruccion.write(error_direccion_instruccion_);
+        error_pila.write(error_pila_);
 
         if (reset.read()) {
-            instruction_address.write(0);
+            direccion_instruccion.write(0);
             return;
         }
 
-        const uint16_t fetch_pc =
-            static_cast<uint16_t>(fetch_pc_signal.read());
-        switch (current_fetch_state(fetch_state)) {
-            case FetchState::FETCH_FIRST:
-                instruction_address.write(
-                    fetch_pc <= isa::INSTR_LAST_BYTE ? (addr_t)fetch_pc
-                                                     : (addr_t)0);
+        const uint16_t pc_busqueda =
+            static_cast<uint16_t>(senal_pc_busqueda.read());
+        switch (estado_busqueda_actual(estado_busqueda)) {
+            case EstadoBusqueda::BUSCAR_PRIMERO:
+                direccion_instruccion.write(
+                    pc_busqueda <= isa::ULTIMO_BYTE_INSTRUCCION ? (direccion_t)pc_busqueda
+                                                     : (direccion_t)0);
                 break;
-            case FetchState::FETCH_SECOND:
-                instruction_address.write((addr_t)(fetch_instruction_pc_ + 1u));
+            case EstadoBusqueda::BUSCAR_SEGUNDO:
+                direccion_instruccion.write((direccion_t)(pc_instruccion_busqueda_ + 1u));
                 break;
-            case FetchState::FETCH_THIRD:
-                instruction_address.write((addr_t)(fetch_instruction_pc_ + 2u));
+            case EstadoBusqueda::BUSCAR_TERCERO:
+                direccion_instruccion.write((direccion_t)(pc_instruccion_busqueda_ + 2u));
                 break;
-            case FetchState::WAIT_SLOT:
-                break;
-        }
-
-        const CpuState current = current_state(state);
-        switch (current) {
-            case CpuState::IDLE:
-                break;
-
-            case CpuState::EXECUTE:
-                drive_execute();
-                break;
-
-            case CpuState::MEMORY_READ:
-                if (decoded_.op == isa::Op::LOAD_IND) {
-                    ar_read_idx_sig.write(decoded_.ar != 0);
-                }
-                data_address.write(decoded_.op == isa::Op::LOAD_IND
-                                       ? ar_read_data_sig.read()
-                                       : (addr_t)decoded_.addr10);
-                data_read_enable.write(true);
-                break;
-
-            case CpuState::MEMORY_COMMIT:
-                r_write_idx_sig.write(decoded_.rd);
-                r_write_data_sig.write(saved_data_);
-                r_write_enable_sig.write(true);
-                write_next_pc((uint16_t)(instruction_pc_ + decoded_.length));
-                break;
-
-            case CpuState::MEMORY_WRITE:
-                r_read1_idx_sig.write(decoded_.op == isa::Op::STORE_IND ||
-                                      decoded_.op == isa::Op::STORE_DIR
-                                          ? decoded_.rs : 0);
-                if (decoded_.op == isa::Op::STORE_IND) {
-                    ar_read_idx_sig.write(decoded_.ar != 0);
-                }
-                data_address.write(decoded_.op == isa::Op::STORE_IND
-                                       ? ar_read_data_sig.read()
-                                       : (addr_t)decoded_.addr10);
-                data_write_data.write(r_read1_data_sig.read());
-                data_write_enable.write(true);
-                if (bus_grant.read() && !bus_fault.read()) {
-                    write_next_pc((uint16_t)(instruction_pc_ + decoded_.length));
-                }
-                break;
-
-            case CpuState::PUSH_WRITE:
-                data_address.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) - 1u));
-                data_write_data.write(saved_data_);
-                data_write_enable.write(true);
-                if (bus_grant.read() && !bus_fault.read()) {
-                    sp_write_data_sig.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) - 1u));
-                    sp_write_enable_sig.write(true);
-                    write_next_pc((uint16_t)(instruction_pc_ + decoded_.length));
-                }
-                break;
-
-            case CpuState::POP_READ:
-                data_address.write(sp_sig.read());
-                data_read_enable.write(true);
-                break;
-
-            case CpuState::POP_COMMIT:
-                r_write_idx_sig.write(decoded_.rd);
-                r_write_data_sig.write(saved_data_);
-                r_write_enable_sig.write(true);
-                sp_write_data_sig.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) + 1u));
-                sp_write_enable_sig.write(true);
-                write_next_pc((uint16_t)(instruction_pc_ + decoded_.length));
-                break;
-
-            case CpuState::CALL_HIGH:
-                data_address.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) - 1u));
-                data_write_data.write((uint8_t)((return_address_ >> 8) & 0x03u));
-                data_write_enable.write(true);
-                break;
-
-            case CpuState::CALL_LOW:
-                data_address.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) - 2u));
-                data_write_data.write((uint8_t)(return_address_ & 0xFFu));
-                data_write_enable.write(true);
-                break;
-
-            case CpuState::CALL_COMMIT:
-                sp_write_data_sig.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) - 2u));
-                sp_write_enable_sig.write(true);
-                write_next_pc(return_target_);
-                break;
-
-            case CpuState::RETURN_LOW:
-                data_address.write(sp_sig.read());
-                data_read_enable.write(true);
-                break;
-
-            case CpuState::RETURN_HIGH:
-                data_address.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) + 1u));
-                data_read_enable.write(true);
-                break;
-
-            case CpuState::RETURN_COMMIT:
-                sp_write_data_sig.write((addr_t)(static_cast<uint16_t>(sp_sig.read()) + 2u));
-                sp_write_enable_sig.write(true);
-                write_next_pc(return_target_);
-                break;
-
-            case CpuState::IO_READ:
-                io_port.write(decoded_.port8);
-                io_read_enable.write(true);
-                break;
-
-            case CpuState::IO_READ_COMMIT:
-                r_write_idx_sig.write(decoded_.rd);
-                r_write_data_sig.write(saved_data_);
-                r_write_enable_sig.write(true);
-                write_next_pc((uint16_t)(instruction_pc_ + decoded_.length));
-                break;
-
-            case CpuState::IO_WRITE:
-                r_read1_idx_sig.write(decoded_.rs);
-                io_port.write(decoded_.port8);
-                io_write_data.write(r_read1_data_sig.read());
-                io_write_enable.write(true);
-                write_next_pc((uint16_t)(instruction_pc_ + decoded_.length));
-                break;
-
-            case CpuState::HALTED:
-                halted.write(true);
+            case EstadoBusqueda::ESPERAR_RANURA:
                 break;
         }
+
+        const EstadoCpu actual = estado_actual(estado);
+        switch (actual) {
+            case EstadoCpu::INACTIVA:
+                break;
+
+            case EstadoCpu::EJECUTAR:
+                conducir_ejecucion();
+                break;
+
+            case EstadoCpu::LEER_MEMORIA:
+                if (decodificada_.op == isa::Operacion::LOAD_IND) {
+                    ar_indice_lectura_senal.write(decodificada_.ar != 0);
+                }
+                direccion_datos.write(decodificada_.op == isa::Operacion::LOAD_IND
+                                       ? ar_dato_lectura_senal.read()
+                                       : (direccion_t)decodificada_.dir10);
+                habilitar_lectura_datos.write(true);
+                break;
+
+            case EstadoCpu::CONFIRMAR_MEMORIA:
+                r_indice_escritura_senal.write(decodificada_.rd);
+                r_dato_escritura_senal.write(dato_guardado_);
+                r_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
+                break;
+
+            case EstadoCpu::ESCRIBIR_MEMORIA:
+                r_indice_lectura1_senal.write(decodificada_.op == isa::Operacion::STORE_IND ||
+                                      decodificada_.op == isa::Operacion::STORE_DIR
+                                          ? decodificada_.rs : 0);
+                if (decodificada_.op == isa::Operacion::STORE_IND) {
+                    ar_indice_lectura_senal.write(decodificada_.ar != 0);
+                }
+                direccion_datos.write(decodificada_.op == isa::Operacion::STORE_IND
+                                       ? ar_dato_lectura_senal.read()
+                                       : (direccion_t)decodificada_.dir10);
+                dato_escritura_datos.write(r_dato_lectura1_senal.read());
+                habilitar_escritura_datos.write(true);
+                if (concesion_bus.read() && !fallo_bus.read()) {
+                    escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
+                }
+                break;
+
+            case EstadoCpu::ESCRIBIR_PILA:
+                direccion_datos.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 1u));
+                dato_escritura_datos.write(dato_guardado_);
+                habilitar_escritura_datos.write(true);
+                if (concesion_bus.read() && !fallo_bus.read()) {
+                    sp_dato_escritura_senal.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 1u));
+                    sp_habilitar_escritura_senal.write(true);
+                    escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
+                }
+                break;
+
+            case EstadoCpu::LEER_PILA:
+                direccion_datos.write(sp_senal.read());
+                habilitar_lectura_datos.write(true);
+                break;
+
+            case EstadoCpu::CONFIRMAR_PILA:
+                r_indice_escritura_senal.write(decodificada_.rd);
+                r_dato_escritura_senal.write(dato_guardado_);
+                r_habilitar_escritura_senal.write(true);
+                sp_dato_escritura_senal.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) + 1u));
+                sp_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
+                break;
+
+            case EstadoCpu::LLAMADA_ALTA:
+                direccion_datos.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 1u));
+                dato_escritura_datos.write((uint8_t)((direccion_retorno_ >> 8) & 0x03u));
+                habilitar_escritura_datos.write(true);
+                break;
+
+            case EstadoCpu::LLAMADA_BAJA:
+                direccion_datos.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 2u));
+                dato_escritura_datos.write((uint8_t)(direccion_retorno_ & 0xFFu));
+                habilitar_escritura_datos.write(true);
+                break;
+
+            case EstadoCpu::CONFIRMAR_LLAMADA:
+                sp_dato_escritura_senal.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 2u));
+                sp_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc(destino_retorno_);
+                break;
+
+            case EstadoCpu::RETORNO_BAJO:
+                direccion_datos.write(sp_senal.read());
+                habilitar_lectura_datos.write(true);
+                break;
+
+            case EstadoCpu::RETORNO_ALTO:
+                direccion_datos.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) + 1u));
+                habilitar_lectura_datos.write(true);
+                break;
+
+            case EstadoCpu::CONFIRMAR_RETORNO:
+                sp_dato_escritura_senal.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) + 2u));
+                sp_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc(destino_retorno_);
+                break;
+
+            case EstadoCpu::LEER_IO:
+                puerto_io.write(decodificada_.puerto8);
+                habilitar_lectura_io.write(true);
+                break;
+
+            case EstadoCpu::CONFIRMAR_LEER_IO:
+                r_indice_escritura_senal.write(decodificada_.rd);
+                r_dato_escritura_senal.write(dato_guardado_);
+                r_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
+                break;
+
+            case EstadoCpu::ESCRIBIR_IO:
+                r_indice_lectura1_senal.write(decodificada_.rs);
+                puerto_io.write(decodificada_.puerto8);
+                dato_escritura_io.write(r_dato_lectura1_senal.read());
+                habilitar_escritura_io.write(true);
+                escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
+                break;
+
+            case EstadoCpu::DETENIDA:
+                detenida.write(true);
+                break;
+        }
     }
 
-    void clear_errors() {
-        instruction_error_ = false;
-        instruction_address_error_ = false;
-        stack_error_ = false;
-        memory_fault_ = false;
+    void limpiar_errores() {
+        error_instruccion_ = false;
+        error_direccion_instruccion_ = false;
+        error_pila_ = false;
+        fallo_memoria_ = false;
     }
 
-    bool has_fatal_error() const {
-        return instruction_error_ || instruction_address_error_ ||
-               stack_error_ || memory_fault_;
+    bool tiene_error_fatal() const {
+        return error_instruccion_ || error_direccion_instruccion_ ||
+               error_pila_ || fallo_memoria_;
     }
 
-    void stop_with_instruction_error(bool address_error) {
-        if (address_error) {
-            instruction_address_error_ = true;
+    void detener_con_error_instruccion(bool error_direccion) {
+        if (error_direccion) {
+            error_direccion_instruccion_ = true;
         } else {
-            instruction_error_ = true;
+            error_instruccion_ = true;
         }
-        set_state(CpuState::HALTED);
+        establecer_estado(EstadoCpu::DETENIDA);
     }
 
-    void stop_with_stack_error() {
-        stack_error_ = true;
-        set_state(CpuState::HALTED);
+    void detener_con_error_pila() {
+        error_pila_ = true;
+        establecer_estado(EstadoCpu::DETENIDA);
     }
 
-    void queue_fetch_entry(isa::DecodeError forced_error =
-                               isa::DecodeError::NONE) {
-        fetch_decode_entry_.valid = true;
-        fetch_decode_entry_.pc = fetch_instruction_pc_;
-        fetch_decode_entry_.length = fetch_length_;
-        fetch_decode_entry_.bytes = fetch_bytes_;
-        if (forced_error == isa::DecodeError::NONE) {
-            fetch_decode_entry_.instruction =
-                isa::decode(fetch_bytes_.data(),
-                            fetch_length_ == 0 ? 1 : fetch_length_,
-                            fetch_instruction_pc_);
+    void encolar_entrada_busqueda(isa::ErrorDecodificacion error_forzado =
+                               isa::ErrorDecodificacion::NINGUNO) {
+        entrada_decodificacion_busqueda_.valida = true;
+        entrada_decodificacion_busqueda_.pc = pc_instruccion_busqueda_;
+        entrada_decodificacion_busqueda_.longitud = longitud_busqueda_;
+        entrada_decodificacion_busqueda_.bytes = bytes_busqueda_;
+        if (error_forzado == isa::ErrorDecodificacion::NINGUNO) {
+            entrada_decodificacion_busqueda_.instruccion =
+                isa::decodificar(bytes_busqueda_.data(),
+                            longitud_busqueda_ == 0 ? 1 : longitud_busqueda_,
+                            pc_instruccion_busqueda_);
         } else {
-            fetch_decode_entry_.instruction = isa::DecodedInstruction{};
-            fetch_decode_entry_.instruction.length = fetch_length_;
-            fetch_decode_entry_.instruction.error = forced_error;
+            entrada_decodificacion_busqueda_.instruccion = isa::InstruccionDecodificada{};
+            entrada_decodificacion_busqueda_.instruccion.longitud = longitud_busqueda_;
+            entrada_decodificacion_busqueda_.instruccion.error = error_forzado;
         }
-        if (fetch_length_ != 0) {
-            set_fetch_pc((uint16_t)(fetch_instruction_pc_ + fetch_length_));
+        if (longitud_busqueda_ != 0) {
+            establecer_pc_busqueda((uint16_t)(pc_instruccion_busqueda_ + longitud_busqueda_));
         }
-        set_fetch_state(FetchState::WAIT_SLOT);
+        establecer_estado_busqueda(EstadoBusqueda::ESPERAR_RANURA);
     }
 
-    void progress_fetch_stage() {
-        if (fetch_decode_entry_.valid) {
-            set_fetch_state(FetchState::WAIT_SLOT);
+    void avanzar_etapa_busqueda() {
+        if (entrada_decodificacion_busqueda_.valida) {
+            establecer_estado_busqueda(EstadoBusqueda::ESPERAR_RANURA);
             return;
         }
 
-        const FetchState current = current_fetch_state(fetch_state);
-        if (current == FetchState::WAIT_SLOT) {
-            set_fetch_state(FetchState::FETCH_FIRST);
+        const EstadoBusqueda actual = estado_busqueda_actual(estado_busqueda);
+        if (actual == EstadoBusqueda::ESPERAR_RANURA) {
+            establecer_estado_busqueda(EstadoBusqueda::BUSCAR_PRIMERO);
             return;
         }
 
-        switch (current) {
-            case FetchState::FETCH_FIRST: {
-                fetch_instruction_pc_ =
-                    static_cast<uint16_t>(fetch_pc_signal.read());
-                if (fetch_instruction_pc_ > isa::INSTR_LAST_BYTE) {
-                    fetch_length_ = 0;
-                    queue_fetch_entry(isa::DecodeError::OUT_OF_RANGE);
+        switch (actual) {
+            case EstadoBusqueda::BUSCAR_PRIMERO: {
+                pc_instruccion_busqueda_ =
+                    static_cast<uint16_t>(senal_pc_busqueda.read());
+                if (pc_instruccion_busqueda_ > isa::ULTIMO_BYTE_INSTRUCCION) {
+                    longitud_busqueda_ = 0;
+                    encolar_entrada_busqueda(isa::ErrorDecodificacion::FUERA_DE_RANGO);
                     return;
                 }
 
-                fetch_bytes_ = {{0, 0, 0}};
-                fetch_bytes_[0] = (uint8_t)instruction_data.read();
-                fetch_length_ = isa::instruction_length(fetch_bytes_[0]);
-                if (fetch_length_ == 0) {
-                    queue_fetch_entry();
+                bytes_busqueda_ = {{0, 0, 0}};
+                bytes_busqueda_[0] = (uint8_t)dato_instruccion.read();
+                longitud_busqueda_ = isa::longitud_instruccion(bytes_busqueda_[0]);
+                if (longitud_busqueda_ == 0) {
+                    encolar_entrada_busqueda();
                     return;
                 }
 
-                const uint32_t last_byte =
-                    (uint32_t)fetch_instruction_pc_ + fetch_length_ - 1u;
-                if (last_byte > isa::INSTR_LAST_BYTE) {
-                    queue_fetch_entry(isa::DecodeError::OUT_OF_RANGE);
+                const uint32_t ultimo_byte =
+                    (uint32_t)pc_instruccion_busqueda_ + longitud_busqueda_ - 1u;
+                if (ultimo_byte > isa::ULTIMO_BYTE_INSTRUCCION) {
+                    encolar_entrada_busqueda(isa::ErrorDecodificacion::FUERA_DE_RANGO);
                     return;
                 }
-                if (fetch_length_ == 1) {
-                    queue_fetch_entry();
+                if (longitud_busqueda_ == 1) {
+                    encolar_entrada_busqueda();
                 } else {
-                    set_fetch_state(FetchState::FETCH_SECOND);
+                    establecer_estado_busqueda(EstadoBusqueda::BUSCAR_SEGUNDO);
                 }
                 break;
             }
 
-            case FetchState::FETCH_SECOND:
-                fetch_bytes_[1] = (uint8_t)instruction_data.read();
-                if (fetch_length_ == 2) {
-                    queue_fetch_entry();
+            case EstadoBusqueda::BUSCAR_SEGUNDO:
+                bytes_busqueda_[1] = (uint8_t)dato_instruccion.read();
+                if (longitud_busqueda_ == 2) {
+                    encolar_entrada_busqueda();
                 } else {
-                    set_fetch_state(FetchState::FETCH_THIRD);
+                    establecer_estado_busqueda(EstadoBusqueda::BUSCAR_TERCERO);
                 }
                 break;
 
-            case FetchState::FETCH_THIRD:
-                fetch_bytes_[2] = (uint8_t)instruction_data.read();
-                queue_fetch_entry();
+            case EstadoBusqueda::BUSCAR_TERCERO:
+                bytes_busqueda_[2] = (uint8_t)dato_instruccion.read();
+                encolar_entrada_busqueda();
                 break;
 
-            case FetchState::WAIT_SLOT:
+            case EstadoBusqueda::ESPERAR_RANURA:
                 break;
         }
     }
 
-    bool issue_fetch_entry() {
-        if (!fetch_decode_entry_.valid) return false;
+    bool emitir_entrada_busqueda() {
+        if (!entrada_decodificacion_busqueda_.valida) return false;
 
-        fetch_decode_entry_.valid = false;
-        instruction_pc_ = fetch_decode_entry_.pc;
-        instruction_length_ = fetch_decode_entry_.length;
-        instruction_bytes_ = fetch_decode_entry_.bytes;
-        decoded_ = fetch_decode_entry_.instruction;
+        entrada_decodificacion_busqueda_.valida = false;
+        pc_instruccion_ = entrada_decodificacion_busqueda_.pc;
+        longitud_instruccion_ = entrada_decodificacion_busqueda_.longitud;
+        bytes_instruccion_ = entrada_decodificacion_busqueda_.bytes;
+        decodificada_ = entrada_decodificacion_busqueda_.instruccion;
 
-        if (!decoded_.ok()) {
-            const bool address_error =
-                decoded_.error == isa::DecodeError::INVALID_TARGET ||
-                decoded_.error == isa::DecodeError::OUT_OF_RANGE;
-            stop_with_instruction_error(address_error);
+        if (!decodificada_.es_valida()) {
+            const bool error_direccion =
+                decodificada_.error == isa::ErrorDecodificacion::DESTINO_INVALIDO ||
+                decodificada_.error == isa::ErrorDecodificacion::FUERA_DE_RANGO;
+            detener_con_error_instruccion(error_direccion);
             return false;
         }
 
-        set_state(CpuState::EXECUTE);
-        execute_packet_toggle_ = !execute_packet_toggle_;
-        execute_packet_toggle_signal.write(execute_packet_toggle_);
+        establecer_estado(EstadoCpu::EJECUTAR);
+        alternar_paquete_ejecucion_ = !alternar_paquete_ejecucion_;
+        senal_alternar_paquete_ejecucion.write(alternar_paquete_ejecucion_);
         return true;
     }
 
-    void flush_fetch_stage(uint16_t target) {
-        fetch_decode_entry_ = PipelineEntry{};
-        fetch_bytes_ = {{0, 0, 0}};
-        fetch_length_ = 0;
-        fetch_instruction_pc_ = target;
-        set_fetch_pc(target);
-        set_fetch_state(FetchState::FETCH_FIRST);
+    void vaciar_etapa_busqueda(uint16_t destino) {
+        entrada_decodificacion_busqueda_ = EntradaPipeline{};
+        bytes_busqueda_ = {{0, 0, 0}};
+        longitud_busqueda_ = 0;
+        pc_instruccion_busqueda_ = destino;
+        establecer_pc_busqueda(destino);
+        establecer_estado_busqueda(EstadoBusqueda::BUSCAR_PRIMERO);
     }
 
-    void stop_fetch_stage() {
-        fetch_decode_entry_ = PipelineEntry{};
-        set_fetch_state(FetchState::WAIT_SLOT);
+    void detener_etapa_busqueda() {
+        entrada_decodificacion_busqueda_ = EntradaPipeline{};
+        establecer_estado_busqueda(EstadoBusqueda::ESPERAR_RANURA);
     }
 
-    void advance_execute_stage(bool& completed, bool& redirect,
-                               uint16_t& redirect_target, bool& stopped) {
-        const CpuState current = current_state(state);
-        switch (current) {
-            case CpuState::IDLE:
-                completed = true;
+    void avanzar_etapa_ejecucion(bool& completado, bool& redirigir,
+                               uint16_t& destino_redireccion, bool& detenido) {
+        const EstadoCpu actual = estado_actual(estado);
+        switch (actual) {
+            case EstadoCpu::INACTIVA:
+                completado = true;
                 break;
 
-            case CpuState::EXECUTE:
-                switch (decoded_.op) {
-                    case isa::Op::LOAD_IND:
-                    case isa::Op::LOAD_DIR:
-                        set_state(CpuState::MEMORY_READ);
+            case EstadoCpu::EJECUTAR:
+                switch (decodificada_.op) {
+                    case isa::Operacion::LOAD_IND:
+                    case isa::Operacion::LOAD_DIR:
+                        establecer_estado(EstadoCpu::LEER_MEMORIA);
                         break;
 
-                    case isa::Op::STORE_IND:
-                    case isa::Op::STORE_DIR:
-                        set_state(CpuState::MEMORY_WRITE);
+                    case isa::Operacion::STORE_IND:
+                    case isa::Operacion::STORE_DIR:
+                        establecer_estado(EstadoCpu::ESCRIBIR_MEMORIA);
                         break;
 
-                    case isa::Op::PUSH: {
-                        const uint16_t sp = static_cast<uint16_t>(sp_sig.read());
+                    case isa::Operacion::PUSH: {
+                        const uint16_t sp = static_cast<uint16_t>(sp_senal.read());
                         if (sp < 0x181u || sp > 0x200u) {
-                            stop_with_stack_error();
-                            stopped = true;
+                            detener_con_error_pila();
+                            detenido = true;
                             break;
                         }
-                        saved_data_ = (uint8_t)r_read1_data_sig.read();
-                        set_state(CpuState::PUSH_WRITE);
+                        dato_guardado_ = (uint8_t)r_dato_lectura1_senal.read();
+                        establecer_estado(EstadoCpu::ESCRIBIR_PILA);
                         break;
                     }
 
-                    case isa::Op::POP: {
-                        const uint16_t sp = static_cast<uint16_t>(sp_sig.read());
+                    case isa::Operacion::POP: {
+                        const uint16_t sp = static_cast<uint16_t>(sp_senal.read());
                         if (sp < 0x180u || sp > 0x1FFu) {
-                            stop_with_stack_error();
-                            stopped = true;
+                            detener_con_error_pila();
+                            detenido = true;
                             break;
                         }
-                        set_state(CpuState::POP_READ);
+                        establecer_estado(EstadoCpu::LEER_PILA);
                         break;
                     }
 
-                    case isa::Op::CALL: {
-                        const uint16_t sp = static_cast<uint16_t>(sp_sig.read());
-                        const uint16_t ret =
-                            static_cast<uint16_t>(instruction_pc_ + decoded_.length);
+                    case isa::Operacion::CALL: {
+                        const uint16_t sp = static_cast<uint16_t>(sp_senal.read());
+                        const uint16_t retorno =
+                            static_cast<uint16_t>(pc_instruccion_ + decodificada_.longitud);
                         if (sp < 0x182u || sp > 0x200u) {
-                            stop_with_stack_error();
-                            stopped = true;
+                            detener_con_error_pila();
+                            detenido = true;
                             break;
                         }
-                        if (decoded_.addr10 > isa::INSTR_LAST_BYTE ||
-                            ret > isa::INSTR_LAST_BYTE) {
-                            stop_with_instruction_error(true);
-                            stopped = true;
+                        if (decodificada_.dir10 > isa::ULTIMO_BYTE_INSTRUCCION ||
+                            retorno > isa::ULTIMO_BYTE_INSTRUCCION) {
+                            detener_con_error_instruccion(true);
+                            detenido = true;
                             break;
                         }
-                        return_address_ = ret;
-                        return_target_ = decoded_.addr10;
-                        set_state(CpuState::CALL_HIGH);
+                        direccion_retorno_ = retorno;
+                        destino_retorno_ = decodificada_.dir10;
+                        establecer_estado(EstadoCpu::LLAMADA_ALTA);
                         break;
                     }
 
-                    case isa::Op::RET: {
-                        const uint16_t sp = static_cast<uint16_t>(sp_sig.read());
+                    case isa::Operacion::RET: {
+                        const uint16_t sp = static_cast<uint16_t>(sp_senal.read());
                         if (sp < 0x180u || sp > 0x1FEu) {
-                            stop_with_stack_error();
-                            stopped = true;
+                            detener_con_error_pila();
+                            detenido = true;
                             break;
                         }
-                        set_state(CpuState::RETURN_LOW);
+                        establecer_estado(EstadoCpu::RETORNO_BAJO);
                         break;
                     }
 
-                    case isa::Op::IN_PORT:
-                        set_state(CpuState::IO_READ);
+                    case isa::Operacion::IN_PORT:
+                        establecer_estado(EstadoCpu::LEER_IO);
                         break;
 
-                    case isa::Op::OUT_PORT:
-                        set_state(CpuState::IO_WRITE);
+                    case isa::Operacion::OUT_PORT:
+                        establecer_estado(EstadoCpu::ESCRIBIR_IO);
                         break;
 
-                    case isa::Op::HALT:
-                        set_state(CpuState::HALTED);
-                        stopped = true;
+                    case isa::Operacion::HALT:
+                        establecer_estado(EstadoCpu::DETENIDA);
+                        detenido = true;
                         break;
 
                     default:
-                        if (decoded_.op == isa::Op::JMP ||
-                            decoded_.op == isa::Op::JZ ||
-                            decoded_.op == isa::Op::JNZ ||
-                            decoded_.op == isa::Op::JC ||
-                            decoded_.op == isa::Op::JNC) {
-                            if (branch_taken(decoded_.op)) {
-                                redirect = true;
-                                redirect_target = decoded_.addr10;
+                        if (decodificada_.op == isa::Operacion::JMP ||
+                            decodificada_.op == isa::Operacion::JZ ||
+                            decodificada_.op == isa::Operacion::JNZ ||
+                            decodificada_.op == isa::Operacion::JC ||
+                            decodificada_.op == isa::Operacion::JNC) {
+                            if (salto_tomado(decodificada_.op)) {
+                                redirigir = true;
+                                destino_redireccion = decodificada_.dir10;
                             }
                         }
-                        set_state(CpuState::IDLE);
-                        completed = true;
+                        establecer_estado(EstadoCpu::INACTIVA);
+                        completado = true;
                         break;
                 }
                 break;
 
-            case CpuState::MEMORY_READ:
-                if (bus_fault.read()) { memory_fault_ = true; set_state(CpuState::HALTED); stopped = true; break; }
-                if (!bus_grant.read()) { ++bus_stalls; break; }
-                ++bus_accesses;
-                saved_data_ = (uint8_t)data_read_data.read();
-                set_state(CpuState::MEMORY_COMMIT);
+            case EstadoCpu::LEER_MEMORIA:
+                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
+                if (!concesion_bus.read()) { ++paradas_bus; break; }
+                ++accesos_bus;
+                dato_guardado_ = (uint8_t)dato_lectura_datos.read();
+                establecer_estado(EstadoCpu::CONFIRMAR_MEMORIA);
                 break;
 
-            case CpuState::MEMORY_WRITE:
-            case CpuState::PUSH_WRITE:
-                if (bus_fault.read()) { memory_fault_ = true; set_state(CpuState::HALTED); stopped = true; break; }
-                if (!bus_grant.read()) { ++bus_stalls; break; }
-                ++bus_accesses;
-                set_state(CpuState::IDLE);
-                completed = true;
+            case EstadoCpu::ESCRIBIR_MEMORIA:
+            case EstadoCpu::ESCRIBIR_PILA:
+                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
+                if (!concesion_bus.read()) { ++paradas_bus; break; }
+                ++accesos_bus;
+                establecer_estado(EstadoCpu::INACTIVA);
+                completado = true;
                 break;
 
-            case CpuState::MEMORY_COMMIT:
-            case CpuState::POP_COMMIT:
-            case CpuState::IO_READ_COMMIT:
-            case CpuState::IO_WRITE:
-                set_state(CpuState::IDLE);
-                completed = true;
+            case EstadoCpu::CONFIRMAR_MEMORIA:
+            case EstadoCpu::CONFIRMAR_PILA:
+            case EstadoCpu::CONFIRMAR_LEER_IO:
+            case EstadoCpu::ESCRIBIR_IO:
+                establecer_estado(EstadoCpu::INACTIVA);
+                completado = true;
                 break;
 
-            case CpuState::POP_READ:
-                if (bus_fault.read()) { memory_fault_ = true; set_state(CpuState::HALTED); stopped = true; break; }
-                if (!bus_grant.read()) { ++bus_stalls; break; }
-                ++bus_accesses;
-                saved_data_ = (uint8_t)data_read_data.read();
-                set_state(CpuState::POP_COMMIT);
+            case EstadoCpu::LEER_PILA:
+                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
+                if (!concesion_bus.read()) { ++paradas_bus; break; }
+                ++accesos_bus;
+                dato_guardado_ = (uint8_t)dato_lectura_datos.read();
+                establecer_estado(EstadoCpu::CONFIRMAR_PILA);
                 break;
 
-            case CpuState::CALL_HIGH:
-                if (bus_fault.read()) { memory_fault_ = true; set_state(CpuState::HALTED); stopped = true; break; }
-                if (!bus_grant.read()) { ++bus_stalls; break; }
-                ++bus_accesses;
-                set_state(CpuState::CALL_LOW);
+            case EstadoCpu::LLAMADA_ALTA:
+                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
+                if (!concesion_bus.read()) { ++paradas_bus; break; }
+                ++accesos_bus;
+                establecer_estado(EstadoCpu::LLAMADA_BAJA);
                 break;
 
-            case CpuState::CALL_LOW:
-                if (bus_fault.read()) { memory_fault_ = true; set_state(CpuState::HALTED); stopped = true; break; }
-                if (!bus_grant.read()) { ++bus_stalls; break; }
-                ++bus_accesses;
-                set_state(CpuState::CALL_COMMIT);
+            case EstadoCpu::LLAMADA_BAJA:
+                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
+                if (!concesion_bus.read()) { ++paradas_bus; break; }
+                ++accesos_bus;
+                establecer_estado(EstadoCpu::CONFIRMAR_LLAMADA);
                 break;
 
-            case CpuState::CALL_COMMIT:
-                set_state(CpuState::IDLE);
-                completed = true;
-                redirect = true;
-                redirect_target = return_target_;
+            case EstadoCpu::CONFIRMAR_LLAMADA:
+                establecer_estado(EstadoCpu::INACTIVA);
+                completado = true;
+                redirigir = true;
+                destino_redireccion = destino_retorno_;
                 break;
 
-            case CpuState::RETURN_LOW:
-                if (bus_fault.read()) { memory_fault_ = true; set_state(CpuState::HALTED); stopped = true; break; }
-                if (!bus_grant.read()) { ++bus_stalls; break; }
-                ++bus_accesses;
-                return_low_ = (uint8_t)data_read_data.read();
-                set_state(CpuState::RETURN_HIGH);
+            case EstadoCpu::RETORNO_BAJO:
+                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
+                if (!concesion_bus.read()) { ++paradas_bus; break; }
+                ++accesos_bus;
+                retorno_bajo_ = (uint8_t)dato_lectura_datos.read();
+                establecer_estado(EstadoCpu::RETORNO_ALTO);
                 break;
 
-            case CpuState::RETURN_HIGH: {
-                if (bus_fault.read()) { memory_fault_ = true; set_state(CpuState::HALTED); stopped = true; break; }
-                if (!bus_grant.read()) { ++bus_stalls; break; }
-                ++bus_accesses;
-                return_high_ = (uint8_t)data_read_data.read();
-                const uint16_t target =
-                    (uint16_t)(((uint16_t)(return_high_ & 0x03u) << 8) |
-                               return_low_);
-                if ((return_high_ & 0xFCu) != 0) {
-                    stop_with_stack_error();
-                    stopped = true;
+            case EstadoCpu::RETORNO_ALTO: {
+                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
+                if (!concesion_bus.read()) { ++paradas_bus; break; }
+                ++accesos_bus;
+                retorno_alto_ = (uint8_t)dato_lectura_datos.read();
+                const uint16_t destino =
+                    (uint16_t)(((uint16_t)(retorno_alto_ & 0x03u) << 8) |
+                               retorno_bajo_);
+                if ((retorno_alto_ & 0xFCu) != 0) {
+                    detener_con_error_pila();
+                    detenido = true;
                     break;
                 }
-                if (target > isa::INSTR_LAST_BYTE) {
-                    stop_with_instruction_error(true);
-                    stopped = true;
+                if (destino > isa::ULTIMO_BYTE_INSTRUCCION) {
+                    detener_con_error_instruccion(true);
+                    detenido = true;
                     break;
                 }
-                return_target_ = target;
-                set_state(CpuState::RETURN_COMMIT);
+                destino_retorno_ = destino;
+                establecer_estado(EstadoCpu::CONFIRMAR_RETORNO);
                 break;
             }
 
-            case CpuState::RETURN_COMMIT:
-                set_state(CpuState::IDLE);
-                completed = true;
-                redirect = true;
-                redirect_target = return_target_;
+            case EstadoCpu::CONFIRMAR_RETORNO:
+                establecer_estado(EstadoCpu::INACTIVA);
+                completado = true;
+                redirigir = true;
+                destino_redireccion = destino_retorno_;
                 break;
 
-            case CpuState::IO_READ:
-                saved_data_ = (uint8_t)io_read_data.read();
-                set_state(CpuState::IO_READ_COMMIT);
+            case EstadoCpu::LEER_IO:
+                dato_guardado_ = (uint8_t)dato_lectura_io.read();
+                establecer_estado(EstadoCpu::CONFIRMAR_LEER_IO);
                 break;
 
-            case CpuState::HALTED:
-                stopped = true;
+            case EstadoCpu::DETENIDA:
+                detenido = true;
                 break;
         }
     }
 
-    void tick() {
+    void tic() {
         if (reset.read()) {
-            instruction_bytes_ = {{0, 0, 0}};
-            instruction_length_ = 0;
-            instruction_pc_ = 0;
-            return_address_ = 0;
-            return_target_ = 0;
-            saved_data_ = 0;
-            return_low_ = 0;
-            return_high_ = 0;
-            decoded_ = isa::DecodedInstruction{};
-            fetch_bytes_ = {{0, 0, 0}};
-            fetch_length_ = 0;
-            fetch_instruction_pc_ = 0;
-            fetch_decode_entry_ = PipelineEntry{};
-            execute_packet_toggle_ = false;
-            execute_packet_toggle_signal.write(false);
-            set_fetch_pc(0);
-            set_fetch_state(FetchState::FETCH_FIRST);
-            clear_errors();
+            bytes_instruccion_ = {{0, 0, 0}};
+            longitud_instruccion_ = 0;
+            pc_instruccion_ = 0;
+            direccion_retorno_ = 0;
+            destino_retorno_ = 0;
+            dato_guardado_ = 0;
+            retorno_bajo_ = 0;
+            retorno_alto_ = 0;
+            decodificada_ = isa::InstruccionDecodificada{};
+            bytes_busqueda_ = {{0, 0, 0}};
+            longitud_busqueda_ = 0;
+            pc_instruccion_busqueda_ = 0;
+            entrada_decodificacion_busqueda_ = EntradaPipeline{};
+            alternar_paquete_ejecucion_ = false;
+            senal_alternar_paquete_ejecucion.write(false);
+            establecer_pc_busqueda(0);
+            establecer_estado_busqueda(EstadoBusqueda::BUSCAR_PRIMERO);
+            limpiar_errores();
             iack.write(false);
-            set_state(CpuState::IDLE);
+            establecer_estado(EstadoCpu::INACTIVA);
             return;
         }
 
@@ -1020,45 +1020,45 @@ private:
 
         iack.write(false);
 
-        const CpuState current = current_state(state);
-        if (current == CpuState::HALTED && irq.read() && !has_fatal_error()) {
+        const EstadoCpu actual = estado_actual(estado);
+        if (actual == EstadoCpu::DETENIDA && irq.read() && !tiene_error_fatal()) {
             iack.write(true);
-            set_state(CpuState::IDLE);
-            flush_fetch_stage(INT_VECTOR);
+            establecer_estado(EstadoCpu::INACTIVA);
+            vaciar_etapa_busqueda(VECTOR_INT);
             return;
         }
 
-        bool completed = false;
-        bool redirect = false;
-        bool stopped = false;
-        uint16_t redirect_target = 0;
-        advance_execute_stage(completed, redirect, redirect_target, stopped);
-        if (completed && current != CpuState::IDLE) {
-            ++instructions_retired;
+        bool completado = false;
+        bool redirigir = false;
+        bool detenido = false;
+        uint16_t destino_redireccion = 0;
+        avanzar_etapa_ejecucion(completado, redirigir, destino_redireccion, detenido);
+        if (completado && actual != EstadoCpu::INACTIVA) {
+            ++instrucciones_retiradas;
         }
 
-        if (redirect) {
-            flush_fetch_stage(redirect_target);
+        if (redirigir) {
+            vaciar_etapa_busqueda(destino_redireccion);
             return;
         }
-        if (stopped || current_state(state) == CpuState::HALTED) {
-            stop_fetch_stage();
+        if (detenido || estado_actual(estado) == EstadoCpu::DETENIDA) {
+            detener_etapa_busqueda();
             return;
         }
 
-        if (completed && fetch_decode_entry_.valid) {
-            issue_fetch_entry();
-            if (current_state(state) == CpuState::HALTED) {
-                stop_fetch_stage();
+        if (completado && entrada_decodificacion_busqueda_.valida) {
+            emitir_entrada_busqueda();
+            if (estado_actual(estado) == EstadoCpu::DETENIDA) {
+                detener_etapa_busqueda();
                 return;
             }
         }
 
-        if (!pipeline_enabled_ && current != CpuState::IDLE) {
-            set_fetch_state(FetchState::WAIT_SLOT);
+        if (!pipeline_habilitado_ && actual != EstadoCpu::INACTIVA) {
+            establecer_estado_busqueda(EstadoBusqueda::ESPERAR_RANURA);
             return;
         }
-        progress_fetch_stage();
+        avanzar_etapa_busqueda();
     }
 };
 

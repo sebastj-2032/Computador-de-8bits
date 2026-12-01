@@ -18,100 +18,100 @@ namespace bc8 {
 // - Mecanismo de carga de programas externo (Firmware / Flash simulada)
 // - Detección de accesos fuera de rango (>= 1024)
 // ============================================================================
-SC_MODULE(InstructionMemory) {
+SC_MODULE(MemoriaInstrucciones) {
     // Puertos
-    sc_in<addr_t>  addr;                 // Bus de dirección de 10 bits
-    sc_out<data_t> data_out;             // Byte de instrucción leído
-    sc_out<bool>   error_out_of_range;   // Indicador de violación de rango
+    sc_in<direccion_t>  direccion;                 // Bus de dirección de 10 bits
+    sc_out<dato_t> dato_salida;             // Byte de instrucción leído
+    sc_out<bool>   error_fuera_rango;   // Indicador de violación de rango
 
     // Evento interno para refrescar lecturas tras cargas de memoria
-    sc_event mem_update_event;
+    sc_event evento_actualizacion_memoria;
 
     // Almacenamiento interno de 1024 bytes
-    std::array<uint8_t, INSTR_MEM_SIZE_BYTES> storage;
+    std::array<uint8_t, TAMANO_MEM_INSTRUCCIONES_BYTES> almacenamiento;
 
     // Proceso combinacional de lectura continua
-    void read_process() {
-        raw_addr_t raw_a = (raw_addr_t)addr.read();
-        if (raw_a >= INSTR_MEM_SIZE_BYTES) {
-            error_out_of_range.write(true);
-            data_out.write(0x00);
+    void proceso_lectura() {
+        direccion_cruda_t direccion_cruda = (direccion_cruda_t)direccion.read();
+        if (direccion_cruda >= TAMANO_MEM_INSTRUCCIONES_BYTES) {
+            error_fuera_rango.write(true);
+            dato_salida.write(0x00);
         } else {
-            error_out_of_range.write(false);
-            data_out.write(storage[raw_a]);
+            error_fuera_rango.write(false);
+            dato_salida.write(almacenamiento[direccion_cruda]);
         }
     }
 
     // --- Mecanismos de Carga de Programas ---
 
     // Carga un vector de bytes a partir de la dirección inicial indicada
-    bool load_program(const std::vector<uint8_t>& program, size_t start_addr = 0) {
-        if (start_addr + program.size() > INSTR_MEM_SIZE_BYTES) {
+    bool cargar_programa(const std::vector<uint8_t>& programa, size_t direccion_inicio = 0) {
+        if (direccion_inicio + programa.size() > TAMANO_MEM_INSTRUCCIONES_BYTES) {
             std::cerr << "[InstructionMemory] Error: El programa excede la capacidad de 1 KiB ("
-                      << (start_addr + program.size()) << " > " << INSTR_MEM_SIZE_BYTES << ")" 
+                      << (direccion_inicio + programa.size()) << " > " << TAMANO_MEM_INSTRUCCIONES_BYTES << ")" 
                       << std::endl;
             return false;
         }
 
-        for (size_t i = 0; i < program.size(); ++i) {
-            storage[start_addr + i] = program[i];
+        for (size_t i = 0; i < programa.size(); ++i) {
+            almacenamiento[direccion_inicio + i] = programa[i];
         }
-        mem_update_event.notify(SC_ZERO_TIME);
+        evento_actualizacion_memoria.notify(SC_ZERO_TIME);
         return true;
     }
 
     // Carga un arreglo plano de bytes
-    bool load_program(const uint8_t* data, size_t len, size_t start_addr = 0) {
-        if (!data || (start_addr + len > INSTR_MEM_SIZE_BYTES)) {
+    bool cargar_programa(const uint8_t* datos, size_t longitud, size_t direccion_inicio = 0) {
+        if (!datos || (direccion_inicio + longitud > TAMANO_MEM_INSTRUCCIONES_BYTES)) {
             return false;
         }
-        for (size_t i = 0; i < len; ++i) {
-            storage[start_addr + i] = data[i];
+        for (size_t i = 0; i < longitud; ++i) {
+            almacenamiento[direccion_inicio + i] = datos[i];
         }
-        mem_update_event.notify(SC_ZERO_TIME);
+        evento_actualizacion_memoria.notify(SC_ZERO_TIME);
         return true;
     }
 
     // Escritura directa de byte (para inicialización / cargador)
-    bool write_byte(raw_addr_t target_addr, uint8_t value) {
-        if (target_addr >= INSTR_MEM_SIZE_BYTES) {
+    bool escribir_byte(direccion_cruda_t direccion_destino, uint8_t valor) {
+        if (direccion_destino >= TAMANO_MEM_INSTRUCCIONES_BYTES) {
             return false; // Fuera de rango
         }
-        storage[target_addr] = value;
-        mem_update_event.notify(SC_ZERO_TIME);
+        almacenamiento[direccion_destino] = valor;
+        evento_actualizacion_memoria.notify(SC_ZERO_TIME);
         return true;
     }
 
     // Lectura directa de byte por software / CPU
-    uint8_t read_byte(raw_addr_t target_addr, bool& success) const {
-        if (target_addr >= INSTR_MEM_SIZE_BYTES) {
-            success = false;
+    uint8_t leer_byte(direccion_cruda_t direccion_destino, bool& exito) const {
+        if (direccion_destino >= TAMANO_MEM_INSTRUCCIONES_BYTES) {
+            exito = false;
             return 0x00;
         }
-        success = true;
-        return storage[target_addr];
+        exito = true;
+        return almacenamiento[direccion_destino];
     }
 
     // Lectura de palabra de 16 bits (Little Endian)
-    uint16_t read_word(raw_addr_t target_addr, bool& success) const {
-        if ((size_t)target_addr + 1 >= INSTR_MEM_SIZE_BYTES) {
-            success = false;
+    uint16_t leer_palabra(direccion_cruda_t direccion_destino, bool& exito) const {
+        if ((size_t)direccion_destino + 1 >= TAMANO_MEM_INSTRUCCIONES_BYTES) {
+            exito = false;
             return 0x0000;
         }
-        success = true;
-        return (uint16_t)(storage[target_addr] | (storage[target_addr + 1] << 8));
+        exito = true;
+        return (uint16_t)(almacenamiento[direccion_destino] | (almacenamiento[direccion_destino + 1] << 8));
     }
 
     // Limpia la memoria con ceros
     void clear() {
-        storage.fill(0x00);
-        mem_update_event.notify(SC_ZERO_TIME);
+        almacenamiento.fill(0x00);
+        evento_actualizacion_memoria.notify(SC_ZERO_TIME);
     }
 
-    SC_CTOR(InstructionMemory) {
+    SC_CTOR(MemoriaInstrucciones) {
         clear();
-        SC_METHOD(read_process);
-        sensitive << addr << mem_update_event;
+        SC_METHOD(proceso_lectura);
+        sensitive << direccion << evento_actualizacion_memoria;
     }
 };
 

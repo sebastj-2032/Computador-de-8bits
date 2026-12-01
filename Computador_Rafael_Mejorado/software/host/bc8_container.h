@@ -7,156 +7,156 @@
 #include <vector>
 
 namespace bc8 {
-namespace format {
+namespace formato {
 
-constexpr std::size_t HEADER_SIZE = 11;
-constexpr std::size_t BLOCK_HEADER_SIZE = 4;
-constexpr uint8_t MODE_RAW = 0x00;
-constexpr uint8_t MODE_RLE = 0x01;
-constexpr uint8_t RLE_RUN_BIT = 0x80;
-constexpr uint8_t RLE_LENGTH_MASK = 0x7F;
-constexpr uint8_t MAX_BLOCK_SIZE = 128;
+constexpr std::size_t TAMANO_CABECERA = 11;
+constexpr std::size_t TAMANO_CABECERA_BLOQUE = 4;
+constexpr uint8_t MODO_RAW = 0x00;
+constexpr uint8_t MODO_RLE = 0x01;
+constexpr uint8_t BIT_RLE_RUN = 0x80;
+constexpr uint8_t MASCARA_LONGITUD_RLE = 0x7F;
+constexpr uint8_t TAMANO_BLOQUE_MAX = 128;
 
-struct ValidationResult {
-    bool valid = false;
+struct ResultadoValidacion {
+    bool valida = false;
     std::string error;
-    std::size_t error_offset = 0;
-    uint32_t original_size = 0;
-    std::size_t block_count = 0;
+    std::size_t desplazamiento_error = 0;
+    uint32_t tamano_original = 0;
+    std::size_t cuenta_bloques = 0;
 };
 
-inline ValidationResult validate_container(
+inline ResultadoValidacion validar_contenedor(
     const std::vector<uint8_t>& bytes,
-    std::vector<uint8_t>* decoded_output = nullptr) {
-    ValidationResult result;
-    if (decoded_output != nullptr) decoded_output->clear();
+    std::vector<uint8_t>* salida_decodificada = nullptr) {
+    ResultadoValidacion resultado;
+    if (salida_decodificada != nullptr) salida_decodificada->clear();
 
-    const auto fail = [&](const char* message, std::size_t offset) {
-        result.valid = false;
-        result.error = message;
-        result.error_offset = offset;
-        if (decoded_output != nullptr) decoded_output->clear();
-        return result;
+    const auto fallar = [&](const char* mensaje, std::size_t desplazamiento) {
+        resultado.valida = false;
+        resultado.error = mensaje;
+        resultado.desplazamiento_error = desplazamiento;
+        if (salida_decodificada != nullptr) salida_decodificada->clear();
+        return resultado;
     };
 
-    if (bytes.size() < HEADER_SIZE) {
-        return fail("truncated header", bytes.size());
+    if (bytes.size() < TAMANO_CABECERA) {
+        return fallar("truncated header", bytes.size());
     }
     if (bytes[0] != 0x42 || bytes[1] != 0x43 || bytes[2] != 0x38) {
-        return fail("invalid magic", 0);
+        return fallar("invalid magic", 0);
     }
-    if (bytes[3] != 0x01) return fail("unsupported format version", 3);
-    if (bytes[4] != 0x01) return fail("unsupported algorithm id", 4);
-    if (bytes[5] != 0x00) return fail("unsupported flags", 5);
-    if (bytes[6] != MAX_BLOCK_SIZE) return fail("invalid block size", 6);
+    if (bytes[3] != 0x01) return fallar("unsupported format version", 3);
+    if (bytes[4] != 0x01) return fallar("unsupported algorithm id", 4);
+    if (bytes[5] != 0x00) return fallar("unsupported flags", 5);
+    if (bytes[6] != TAMANO_BLOQUE_MAX) return fallar("invalid block size", 6);
 
-    result.original_size =
+    resultado.tamano_original =
         static_cast<uint32_t>(bytes[7]) |
         (static_cast<uint32_t>(bytes[8]) << 8) |
         (static_cast<uint32_t>(bytes[9]) << 16) |
         (static_cast<uint32_t>(bytes[10]) << 24);
 
-    std::size_t cursor = HEADER_SIZE;
-    uint64_t produced_total = 0;
-    while (produced_total < result.original_size) {
-        if (bytes.size() - cursor < BLOCK_HEADER_SIZE) {
-            return fail("truncated block header", cursor);
+    std::size_t cursor = TAMANO_CABECERA;
+    uint64_t total_producido = 0;
+    while (total_producido < resultado.tamano_original) {
+        if (bytes.size() - cursor < TAMANO_CABECERA_BLOQUE) {
+            return fallar("truncated block header", cursor);
         }
 
-        const std::size_t record_offset = cursor;
-        const uint8_t mode = bytes[cursor++];
-        const uint8_t original_length = bytes[cursor++];
-        const uint8_t metadata_length = bytes[cursor++];
-        const uint8_t stored_length = bytes[cursor++];
+        const std::size_t desplazamiento_registro = cursor;
+        const uint8_t modo = bytes[cursor++];
+        const uint8_t longitud_original = bytes[cursor++];
+        const uint8_t longitud_metadatos = bytes[cursor++];
+        const uint8_t longitud_almacenada = bytes[cursor++];
 
-        if (mode != MODE_RAW && mode != MODE_RLE) {
-            return fail("invalid block mode", record_offset);
+        if (modo != MODO_RAW && modo != MODO_RLE) {
+            return fallar("invalid block mode", desplazamiento_registro);
         }
-        if (original_length == 0 || original_length > MAX_BLOCK_SIZE) {
-            return fail("invalid original block length", record_offset + 1);
+        if (longitud_original == 0 || longitud_original > TAMANO_BLOQUE_MAX) {
+            return fallar("invalid original block length", desplazamiento_registro + 1);
         }
-        if (metadata_length != 0) {
-            return fail("metadata is reserved in format v1.0", record_offset + 2);
+        if (longitud_metadatos != 0) {
+            return fallar("metadata is reserved in format v1.0", desplazamiento_registro + 2);
         }
-        if (produced_total + original_length > result.original_size) {
-            return fail("block lengths exceed original size", record_offset + 1);
+        if (total_producido + longitud_original > resultado.tamano_original) {
+            return fallar("block lengths exceed original size", desplazamiento_registro + 1);
         }
-        if (stored_length > bytes.size() - cursor) {
-            return fail("truncated block payload", cursor);
+        if (longitud_almacenada > bytes.size() - cursor) {
+            return fallar("truncated block payload", cursor);
         }
 
-        const std::size_t payload_end = cursor + stored_length;
-        uint16_t block_output = 0;
-        if (mode == MODE_RAW) {
-            if (stored_length != original_length) {
-                return fail("RAW stored length must equal original length",
-                            record_offset + 3);
+        const std::size_t fin_carga = cursor + longitud_almacenada;
+        uint16_t salida_bloque = 0;
+        if (modo == MODO_RAW) {
+            if (longitud_almacenada != longitud_original) {
+                return fallar("RAW stored length must equal original length",
+                            desplazamiento_registro + 3);
             }
-            if (decoded_output != nullptr) {
-                decoded_output->insert(decoded_output->end(),
+            if (salida_decodificada != nullptr) {
+                salida_decodificada->insert(salida_decodificada->end(),
                                        bytes.begin() + cursor,
-                                       bytes.begin() + payload_end);
+                                       bytes.begin() + fin_carga);
             }
-            block_output = original_length;
+            salida_bloque = longitud_original;
         } else {
-            if (stored_length >= original_length) {
-                return fail("RLE payload is not strictly smaller than RAW",
-                            record_offset + 3);
+            if (longitud_almacenada >= longitud_original) {
+                return fallar("RLE payload is not strictly smaller than RAW",
+                            desplazamiento_registro + 3);
             }
 
-            while (cursor < payload_end) {
-                const std::size_t token_offset = cursor;
+            while (cursor < fin_carga) {
+                const std::size_t desplazamiento_token = cursor;
                 const uint8_t control = bytes[cursor++];
-                const uint16_t token_length =
-                    static_cast<uint16_t>((control & RLE_LENGTH_MASK) + 1u);
-                if (block_output + token_length > original_length) {
-                    return fail("RLE token exceeds original block length",
-                                token_offset);
+                const uint16_t longitud_token =
+                    static_cast<uint16_t>((control & MASCARA_LONGITUD_RLE) + 1u);
+                if (salida_bloque + longitud_token > longitud_original) {
+                    return fallar("RLE token exceeds original block length",
+                                desplazamiento_token);
                 }
 
-                if ((control & RLE_RUN_BIT) != 0) {
-                    if (token_length < 3) {
-                        return fail("RLE run length must be at least three",
-                                    token_offset);
+                if ((control & BIT_RLE_RUN) != 0) {
+                    if (longitud_token < 3) {
+                        return fallar("RLE run length must be at least three",
+                                    desplazamiento_token);
                     }
-                    if (cursor >= payload_end) {
-                        return fail("truncated RLE run value", token_offset);
+                    if (cursor >= fin_carga) {
+                        return fallar("truncated RLE run value", desplazamiento_token);
                     }
-                    const uint8_t value = bytes[cursor++];
-                    if (decoded_output != nullptr) {
-                        decoded_output->insert(decoded_output->end(),
-                                               token_length, value);
+                    const uint8_t valor = bytes[cursor++];
+                    if (salida_decodificada != nullptr) {
+                        salida_decodificada->insert(salida_decodificada->end(),
+                                               longitud_token, valor);
                     }
                 } else {
-                    if (token_length > payload_end - cursor) {
-                        return fail("truncated RLE literal", token_offset);
+                    if (longitud_token > fin_carga - cursor) {
+                        return fallar("truncated RLE literal", desplazamiento_token);
                     }
-                    if (decoded_output != nullptr) {
-                        decoded_output->insert(decoded_output->end(),
+                    if (salida_decodificada != nullptr) {
+                        salida_decodificada->insert(salida_decodificada->end(),
                                                bytes.begin() + cursor,
-                                               bytes.begin() + cursor + token_length);
+                                               bytes.begin() + cursor + longitud_token);
                     }
-                    cursor += token_length;
+                    cursor += longitud_token;
                 }
-                block_output = static_cast<uint16_t>(block_output + token_length);
+                salida_bloque = static_cast<uint16_t>(salida_bloque + longitud_token);
             }
 
-            if (block_output != original_length) {
-                return fail("RLE output length does not match block length",
-                            record_offset + 1);
+            if (salida_bloque != longitud_original) {
+                return fallar("RLE output length does not match block length",
+                            desplazamiento_registro + 1);
             }
         }
 
-        cursor = payload_end;
-        produced_total += original_length;
-        ++result.block_count;
+        cursor = fin_carga;
+        total_producido += longitud_original;
+        ++resultado.cuenta_bloques;
     }
 
-    if (cursor != bytes.size()) return fail("trailing bytes after final block", cursor);
-    result.valid = true;
-    result.error.clear();
-    result.error_offset = 0;
-    return result;
+    if (cursor != bytes.size()) return fallar("trailing bytes after final block", cursor);
+    resultado.valida = true;
+    resultado.error.clear();
+    resultado.desplazamiento_error = 0;
+    return resultado;
 }
 
 } // namespace format

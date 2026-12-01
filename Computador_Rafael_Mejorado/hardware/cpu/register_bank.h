@@ -15,211 +15,211 @@ namespace bc8 {
 // - 1 Contador de Programa (PC) de 10 bits (inicializado a 0x000)
 // - Banderas de estado: Z (Zero), C (Carry), N (Negative), V (Overflow)
 // ============================================================================
-SC_MODULE(RegisterBank) {
+SC_MODULE(BancoRegistros) {
     // Señales de control global
     sc_in<bool> clk;
     sc_in<bool> reset;
 
     // --- Puertos para Registros de Propósito General (8 bits) ---
     // Lectura de 2 puertos asíncrona / combinacional (manejados por comb_read)
-    sc_in<reg_id_t>  r_read1_idx;
-    sc_out<data_t>   r_read1_data;
+    sc_in<id_reg_t>  r_indice_lectura1;
+    sc_out<dato_t>   r_dato_lectura1;
 
-    sc_in<reg_id_t>  r_read2_idx;
-    sc_out<data_t>   r_read2_data;
+    sc_in<id_reg_t>  r_indice_lectura2;
+    sc_out<dato_t>   r_dato_lectura2;
 
     // Escritura síncrona
-    sc_in<reg_id_t>  r_write_idx;
-    sc_in<data_t>    r_write_data;
-    sc_in<bool>      r_write_en;
+    sc_in<id_reg_t>  r_indice_escritura;
+    sc_in<dato_t>    r_dato_escritura;
+    sc_in<bool>      r_habilitar_escritura;
 
     // --- Puertos para Registros de Dirección (10 bits: AR0, AR1) ---
-    sc_in<bool>      ar_read_idx;
-    sc_out<addr_t>   ar_read_data;
+    sc_in<bool>      ar_indice_lectura;
+    sc_out<direccion_t>   ar_dato_lectura;
 
-    sc_in<bool>      ar_write_idx;
-    sc_in<addr_t>    ar_write_data;
-    sc_in<bool>      ar_write_en;
+    sc_in<bool>      ar_indice_escritura;
+    sc_in<direccion_t>    ar_dato_escritura;
+    sc_in<bool>      ar_habilitar_escritura;
 
     // --- Puertos para Stack Pointer (SP - 10 bits) ---
-    sc_out<addr_t>   sp_out;
-    sc_in<addr_t>    sp_in;
-    sc_in<bool>      sp_write_en;
-    sc_in<bool>      sp_inc; // Incremento (+1) para POP
-    sc_in<bool>      sp_dec; // Decremento (-1) para PUSH
+    sc_out<direccion_t>   sp_salida;
+    sc_in<direccion_t>    sp_entrada;
+    sc_in<bool>      sp_habilitar_escritura;
+    sc_in<bool>      sp_incremento; // Incremento (+1) para POP
+    sc_in<bool>      sp_decremento; // Decremento (-1) para PUSH
 
     // --- Puertos para Program Counter (PC - 10 bits) ---
-    sc_out<addr_t>   pc_out;
-    sc_in<addr_t>    pc_in;
-    sc_in<bool>      pc_write_en;
-    sc_in<bool>      pc_inc; // Incremento normal (+1)
+    sc_out<direccion_t>   pc_salida;
+    sc_in<direccion_t>    pc_entrada;
+    sc_in<bool>      pc_habilitar_escritura;
+    sc_in<bool>      pc_incremento; // Incremento normal (+1)
 
     // --- Puertos para Banderas de Estado (Z, C, N, V) ---
-    sc_out<bool>     flag_z_out;
-    sc_out<bool>     flag_c_out;
-    sc_out<bool>     flag_n_out;
-    sc_out<bool>     flag_v_out;
+    sc_out<bool>     bandera_z_salida;
+    sc_out<bool>     bandera_c_salida;
+    sc_out<bool>     bandera_n_salida;
+    sc_out<bool>     bandera_v_salida;
 
-    sc_in<bool>      flag_z_in;
-    sc_in<bool>      flag_c_in;
-    sc_in<bool>      flag_n_in;
-    sc_in<bool>      flag_v_in;
-    sc_in<bool>      flags_write_en;
+    sc_in<bool>      bandera_z_entrada;
+    sc_in<bool>      bandera_c_entrada;
+    sc_in<bool>      bandera_n_entrada;
+    sc_in<bool>      bandera_v_entrada;
+    sc_in<bool>      habilitar_escritura_banderas;
 
     // Evento interno de notificación para lectura combinacional
-    sc_event reg_updated_event;
+    sc_event evento_registros_actualizados;
 
     // --- Almacenamiento Interno ---
-    std::array<data_t, 4> gpr;       // R0, R1, R2, R3 (8 bits)
-    std::array<addr_t, 2> ar;        // AR0, AR1 (10 bits)
-    addr_t sp;                       // SP (10 bits)
-    addr_t pc;                       // PC (10 bits)
-    Flags  flags;                    // Z, C, N, V
+    std::array<dato_t, 4> gpr;       // R0, R1, R2, R3 (8 bits)
+    std::array<direccion_t, 2> ar;        // AR0, AR1 (10 bits)
+    direccion_t sp;                       // SP (10 bits)
+    direccion_t pc;                       // PC (10 bits)
+    Banderas  banderas;                    // Z, C, N, V
 
     // Proceso combinacional para puertos de lectura indexados (GPR y AR)
-    void comb_read() {
-        uint8_t idx1 = (uint8_t)r_read1_idx.read();
-        uint8_t idx2 = (uint8_t)r_read2_idx.read();
-        r_read1_data.write(gpr[idx1 & 0x03]);
-        r_read2_data.write(gpr[idx2 & 0x03]);
+    void lectura_combinacional() {
+        uint8_t indice1 = (uint8_t)r_indice_lectura1.read();
+        uint8_t indice2 = (uint8_t)r_indice_lectura2.read();
+        r_dato_lectura1.write(gpr[indice1 & 0x03]);
+        r_dato_lectura2.write(gpr[indice2 & 0x03]);
 
-        bool ar_idx = ar_read_idx.read();
-        ar_read_data.write(ar[ar_idx ? 1 : 0]);
+        bool indice_ar = ar_indice_lectura.read();
+        ar_dato_lectura.write(ar[indice_ar ? 1 : 0]);
     }
 
     // Proceso síncrono al flanco de reloj (maneja SP, PC, Flags y escrituras)
-    void sync_update() {
+    void actualizacion_sincrona() {
         if (reset.read() == true) {
-            reset_state();
-            update_sync_outputs();
-            reg_updated_event.notify(SC_ZERO_TIME);
+            reiniciar_estado();
+            actualizar_salidas_sincronas();
+            evento_registros_actualizados.notify(SC_ZERO_TIME);
             return;
         }
 
-        bool modified_regs = false;
+        bool registros_modificados = false;
 
         // Escritura en GPR (8 bits)
-        if (r_write_en.read() == true) {
-            uint8_t widx = (uint8_t)(r_write_idx.read() & 0x03);
-            gpr[widx] = r_write_data.read();
-            modified_regs = true;
+        if (r_habilitar_escritura.read() == true) {
+            uint8_t indice_escritura = (uint8_t)(r_indice_escritura.read() & 0x03);
+            gpr[indice_escritura] = r_dato_escritura.read();
+            registros_modificados = true;
         }
 
         // Escritura en AR (10 bits)
-        if (ar_write_en.read() == true) {
-            uint8_t widx = ar_write_idx.read() ? 1 : 0;
-            ar[widx] = (addr_t)(ar_write_data.read() & ADDR_MASK);
-            modified_regs = true;
+        if (ar_habilitar_escritura.read() == true) {
+            uint8_t indice_escritura = ar_indice_escritura.read() ? 1 : 0;
+            ar[indice_escritura] = (direccion_t)(ar_dato_escritura.read() & MASCARA_DIRECCION);
+            registros_modificados = true;
         }
 
         // Modificación de SP (10 bits)
-        if (sp_write_en.read() == true) {
-            sp = (addr_t)(sp_in.read() & ADDR_MASK);
-        } else if (sp_inc.read() == true) {
-            sp = (addr_t)((sp + 1) & ADDR_MASK);
-        } else if (sp_dec.read() == true) {
-            sp = (addr_t)((sp - 1) & ADDR_MASK);
+        if (sp_habilitar_escritura.read() == true) {
+            sp = (direccion_t)(sp_entrada.read() & MASCARA_DIRECCION);
+        } else if (sp_incremento.read() == true) {
+            sp = (direccion_t)((sp + 1) & MASCARA_DIRECCION);
+        } else if (sp_decremento.read() == true) {
+            sp = (direccion_t)((sp - 1) & MASCARA_DIRECCION);
         }
 
         // Modificación de PC (10 bits)
-        if (pc_write_en.read() == true) {
-            pc = (addr_t)(pc_in.read() & ADDR_MASK);
-        } else if (pc_inc.read() == true) {
-            pc = (addr_t)((pc + 1) & ADDR_MASK);
+        if (pc_habilitar_escritura.read() == true) {
+            pc = (direccion_t)(pc_entrada.read() & MASCARA_DIRECCION);
+        } else if (pc_incremento.read() == true) {
+            pc = (direccion_t)((pc + 1) & MASCARA_DIRECCION);
         }
 
         // Actualización de Banderas
-        if (flags_write_en.read() == true) {
-            flags.zero     = flag_z_in.read();
-            flags.carry    = flag_c_in.read();
-            flags.negative = flag_n_in.read();
-            flags.overflow = flag_v_in.read();
+        if (habilitar_escritura_banderas.read() == true) {
+            banderas.cero     = bandera_z_entrada.read();
+            banderas.acarreo    = bandera_c_entrada.read();
+            banderas.negativo = bandera_n_entrada.read();
+            banderas.desbordamiento = bandera_v_entrada.read();
         }
 
         // Actualizar salidas síncronas dedicadas
-        update_sync_outputs();
+        actualizar_salidas_sincronas();
 
-        if (modified_regs) {
-            reg_updated_event.notify(SC_ZERO_TIME);
+        if (registros_modificados) {
+            evento_registros_actualizados.notify(SC_ZERO_TIME);
         }
     }
 
-    void update_sync_outputs() {
-        sp_out.write(sp);
-        pc_out.write(pc);
-        flag_z_out.write(flags.zero);
-        flag_c_out.write(flags.carry);
-        flag_n_out.write(flags.negative);
-        flag_v_out.write(flags.overflow);
+    void actualizar_salidas_sincronas() {
+        sp_salida.write(sp);
+        pc_salida.write(pc);
+        bandera_z_salida.write(banderas.cero);
+        bandera_c_salida.write(banderas.acarreo);
+        bandera_n_salida.write(banderas.negativo);
+        bandera_v_salida.write(banderas.desbordamiento);
     }
 
     // Reinicialización de estado
-    void reset_state() {
+    void reiniciar_estado() {
         for (auto& r : gpr) r = 0;
         for (auto& a : ar) a = 0;
-        sp = DataMemoryMap::STACK_INIT_SP; // 0x200
+        sp = MapaMemoriaDatos::SP_INICIAL_PILA; // 0x200
         pc = 0x000;
-        flags = Flags{};
+        banderas = Banderas{};
     }
 
     // --- Métodos de acceso directo para inspección y pruebas ---
-    uint8_t read_r(uint8_t idx) const {
-        return (uint8_t)gpr[idx & 0x03];
+    uint8_t leer_r(uint8_t indice) const {
+        return (uint8_t)gpr[indice & 0x03];
     }
 
-    void write_r(uint8_t idx, uint8_t val) {
-        gpr[idx & 0x03] = val;
-        reg_updated_event.notify(SC_ZERO_TIME);
+    void escribir_r(uint8_t indice, uint8_t valor) {
+        gpr[indice & 0x03] = valor;
+        evento_registros_actualizados.notify(SC_ZERO_TIME);
     }
 
-    uint16_t read_ar(uint8_t idx) const {
-        return (uint16_t)ar[idx ? 1 : 0];
+    uint16_t leer_ar(uint8_t indice) const {
+        return (uint16_t)ar[indice ? 1 : 0];
     }
 
-    void write_ar(uint8_t idx, uint16_t val) {
-        ar[idx ? 1 : 0] = (addr_t)(val & ADDR_MASK);
-        reg_updated_event.notify(SC_ZERO_TIME);
+    void escribir_ar(uint8_t indice, uint16_t valor) {
+        ar[indice ? 1 : 0] = (direccion_t)(valor & MASCARA_DIRECCION);
+        evento_registros_actualizados.notify(SC_ZERO_TIME);
     }
 
-    uint16_t read_sp() const {
+    uint16_t leer_sp() const {
         return (uint16_t)sp;
     }
 
-    void write_sp(uint16_t val) {
-        sp = (addr_t)(val & ADDR_MASK);
-        sp_out.write(sp);
+    void escribir_sp(uint16_t valor) {
+        sp = (direccion_t)(valor & MASCARA_DIRECCION);
+        sp_salida.write(sp);
     }
 
-    uint16_t read_pc() const {
+    uint16_t leer_pc() const {
         return (uint16_t)pc;
     }
 
-    void write_pc(uint16_t val) {
-        pc = (addr_t)(val & ADDR_MASK);
-        pc_out.write(pc);
+    void escribir_pc(uint16_t valor) {
+        pc = (direccion_t)(valor & MASCARA_DIRECCION);
+        pc_salida.write(pc);
     }
 
-    Flags read_flags() const {
-        return flags;
+    Banderas leer_banderas() const {
+        return banderas;
     }
 
-    void write_flags(const Flags& f) {
-        flags = f;
-        flag_z_out.write(flags.zero);
-        flag_c_out.write(flags.carry);
-        flag_n_out.write(flags.negative);
-        flag_v_out.write(flags.overflow);
+    void escribir_banderas(const Banderas& f) {
+        banderas = f;
+        bandera_z_salida.write(banderas.cero);
+        bandera_c_salida.write(banderas.acarreo);
+        bandera_n_salida.write(banderas.negativo);
+        bandera_v_salida.write(banderas.desbordamiento);
     }
 
-    SC_CTOR(RegisterBank) {
-        reset_state();
+    SC_CTOR(BancoRegistros) {
+        reiniciar_estado();
 
-        SC_METHOD(sync_update);
+        SC_METHOD(actualizacion_sincrona);
         sensitive << clk.pos();
         sensitive << reset;
 
-        SC_METHOD(comb_read);
-        sensitive << r_read1_idx << r_read2_idx << ar_read_idx << reg_updated_event;
+        SC_METHOD(lectura_combinacional);
+        sensitive << r_indice_lectura1 << r_indice_lectura2 << ar_indice_lectura << evento_registros_actualizados;
     }
 };
 

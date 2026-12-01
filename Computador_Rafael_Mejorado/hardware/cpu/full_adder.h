@@ -11,37 +11,37 @@ namespace bc8 {
 //   sum  = a ^ b ^ cin
 //   cout = (a & b) | (cin & (a ^ b))
 // ============================================================================
-SC_MODULE(FullAdder) {
+SC_MODULE(SumadorCompleto) {
     // Puertos de entrada
     sc_in<bool> a;
     sc_in<bool> b;
     sc_in<bool> cin;
 
     // Puertos de salida
-    sc_out<bool> sum;
+    sc_out<bool> suma;
     sc_out<bool> cout;
 
     // Proceso combinacional sensible a las entradas
-    void compute() {
+    void calcular() {
         bool va = a.read();
         bool vb = b.read();
         bool vc = cin.read();
 
         bool s, c;
-        compute_logic(va, vb, vc, s, c);
+        calcular_logica(va, vb, vc, s, c);
 
-        sum.write(s);
+        suma.write(s);
         cout.write(c);
     }
 
     // Evaluacion logica directa reutilizable
-    static inline void compute_logic(bool va, bool vb, bool vc, bool& s, bool& c) {
+    static inline void calcular_logica(bool va, bool vb, bool vc, bool& s, bool& c) {
         s = va ^ vb ^ vc;
         c = (va & vb) | (vc & (va ^ vb));
     }
 
-    SC_CTOR(FullAdder) {
-        SC_METHOD(compute);
+    SC_CTOR(SumadorCompleto) {
+        SC_METHOD(calcular);
         sensitive << a << b << cin;
     }
 };

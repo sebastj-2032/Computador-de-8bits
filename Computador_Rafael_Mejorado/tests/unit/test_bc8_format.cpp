@@ -5,139 +5,139 @@
 
 namespace {
 
-std::vector<uint8_t> header(uint32_t original_size) {
+std::vector<uint8_t> cabecera(uint32_t tamano_original) {
     return {
         0x42, 0x43, 0x38, 0x01, 0x01, 0x00, 0x80,
-        static_cast<uint8_t>(original_size),
-        static_cast<uint8_t>(original_size >> 8),
-        static_cast<uint8_t>(original_size >> 16),
-        static_cast<uint8_t>(original_size >> 24)
+        static_cast<uint8_t>(tamano_original),
+        static_cast<uint8_t>(tamano_original >> 8),
+        static_cast<uint8_t>(tamano_original >> 16),
+        static_cast<uint8_t>(tamano_original >> 24)
     };
 }
 
-void append_record(std::vector<uint8_t>& file, uint8_t mode,
-                   uint8_t original_length, const std::vector<uint8_t>& payload) {
-    file.push_back(mode);
-    file.push_back(original_length);
-    file.push_back(0);
-    file.push_back(static_cast<uint8_t>(payload.size()));
-    file.insert(file.end(), payload.begin(), payload.end());
+void agregar_registro(std::vector<uint8_t>& archivo, uint8_t modo,
+                   uint8_t longitud_original, const std::vector<uint8_t>& carga) {
+    archivo.push_back(modo);
+    archivo.push_back(longitud_original);
+    archivo.push_back(0);
+    archivo.push_back(static_cast<uint8_t>(carga.size()));
+    archivo.insert(archivo.end(), carga.begin(), carga.end());
 }
 
-bool valid(const std::vector<uint8_t>& bytes) {
-    return bc8::format::validate_container(bytes).valid;
+bool valida(const std::vector<uint8_t>& bytes) {
+    return bc8::formato::validar_contenedor(bytes).valida;
 }
 
-void test_empty_and_raw() {
-    const std::vector<uint8_t> empty = header(0);
-    const auto empty_result = bc8::format::validate_container(empty);
-    assert(empty_result.valid);
-    assert(empty_result.original_size == 0);
-    assert(empty_result.block_count == 0);
+void probar_vacio_y_crudo() {
+    const std::vector<uint8_t> vacio = cabecera(0);
+    const auto resultado_vacio = bc8::formato::validar_contenedor(vacio);
+    assert(resultado_vacio.valida);
+    assert(resultado_vacio.tamano_original == 0);
+    assert(resultado_vacio.cuenta_bloques == 0);
 
-    std::vector<uint8_t> file = header(1);
-    append_record(file, bc8::format::MODE_RAW, 1, {0xA5});
-    std::vector<uint8_t> decoded;
-    const auto result = bc8::format::validate_container(file, &decoded);
-    assert(result.valid);
-    assert(result.block_count == 1);
-    assert(decoded == std::vector<uint8_t>{0xA5});
+    std::vector<uint8_t> archivo = cabecera(1);
+    agregar_registro(archivo, bc8::formato::MODO_RAW, 1, {0xA5});
+    std::vector<uint8_t> decodificado;
+    const auto resultado = bc8::formato::validar_contenedor(archivo, &decodificado);
+    assert(resultado.valida);
+    assert(resultado.cuenta_bloques == 1);
+    assert(decodificado == std::vector<uint8_t>{0xA5});
 }
 
-void test_rle_runs_literals_and_blocks() {
-    std::vector<uint8_t> mixed = header(8);
-    append_record(mixed, bc8::format::MODE_RLE, 8,
+void probar_rle_secuencias_literales_y_bloques() {
+    std::vector<uint8_t> mixto = cabecera(8);
+    agregar_registro(mixto, bc8::formato::MODO_RLE, 8,
                   {0x03, 'A', 'B', 'C', 'D', 0x83, 'C'});
-    std::vector<uint8_t> decoded;
-    auto result = bc8::format::validate_container(mixed, &decoded);
-    assert(result.valid);
-    assert((decoded == std::vector<uint8_t>{
+    std::vector<uint8_t> decodificado;
+    auto resultado = bc8::formato::validar_contenedor(mixto, &decodificado);
+    assert(resultado.valida);
+    assert((decodificado == std::vector<uint8_t>{
         'A', 'B', 'C', 'D', 'C', 'C', 'C', 'C'
     }));
 
-    std::vector<uint8_t> max_run = header(128);
-    append_record(max_run, bc8::format::MODE_RLE, 128, {0xFF, 0x7E});
-    result = bc8::format::validate_container(max_run, &decoded);
-    assert(result.valid);
-    assert(decoded.size() == 128);
-    for (uint8_t value : decoded) assert(value == 0x7E);
+    std::vector<uint8_t> secuencia_maxima = cabecera(128);
+    agregar_registro(secuencia_maxima, bc8::formato::MODO_RLE, 128, {0xFF, 0x7E});
+    resultado = bc8::formato::validar_contenedor(secuencia_maxima, &decodificado);
+    assert(resultado.valida);
+    assert(decodificado.size() == 128);
+    for (uint8_t valor : decodificado) assert(valor == 0x7E);
 
-    std::vector<uint8_t> blocks = header(129);
-    std::vector<uint8_t> first(128, 0x31);
-    append_record(blocks, bc8::format::MODE_RAW, 128, first);
-    append_record(blocks, bc8::format::MODE_RAW, 1, {0x32});
-    result = bc8::format::validate_container(blocks, &decoded);
-    assert(result.valid);
-    assert(result.block_count == 2);
-    assert(decoded.size() == 129);
-    for (std::size_t i = 0; i < 128; ++i) assert(decoded[i] == 0x31);
-    assert(decoded[128] == 0x32);
+    std::vector<uint8_t> bloques = cabecera(129);
+    std::vector<uint8_t> primero(128, 0x31);
+    agregar_registro(bloques, bc8::formato::MODO_RAW, 128, primero);
+    agregar_registro(bloques, bc8::formato::MODO_RAW, 1, {0x32});
+    resultado = bc8::formato::validar_contenedor(bloques, &decodificado);
+    assert(resultado.valida);
+    assert(resultado.cuenta_bloques == 2);
+    assert(decodificado.size() == 129);
+    for (std::size_t i = 0; i < 128; ++i) assert(decodificado[i] == 0x31);
+    assert(decodificado[128] == 0x32);
 }
 
-void test_rejects_malformed_containers() {
-    std::vector<uint8_t> file = header(1);
-    file[0] = 0;
-    assert(!valid(file));
+void probar_rechaza_contenedores_malformados() {
+    std::vector<uint8_t> archivo = cabecera(1);
+    archivo[0] = 0;
+    assert(!valida(archivo));
 
-    file = header(1);
-    file[3] = 2;
-    assert(!valid(file));
+    archivo = cabecera(1);
+    archivo[3] = 2;
+    assert(!valida(archivo));
 
-    file = header(1);
-    file[4] = 2;
-    assert(!valid(file));
+    archivo = cabecera(1);
+    archivo[4] = 2;
+    assert(!valida(archivo));
 
-    file = header(1);
-    file[5] = 1;
-    assert(!valid(file));
+    archivo = cabecera(1);
+    archivo[5] = 1;
+    assert(!valida(archivo));
 
-    file = header(1);
-    file[6] = 0x40;
-    assert(!valid(file));
+    archivo = cabecera(1);
+    archivo[6] = 0x40;
+    assert(!valida(archivo));
 
-    file = header(1);
-    file.resize(13);
-    assert(!valid(file));
+    archivo = cabecera(1);
+    archivo.resize(13);
+    assert(!valida(archivo));
 
-    file = header(1);
-    append_record(file, 0, 1, {0x11});
-    file[13] = 2;
-    assert(!valid(file));
+    archivo = cabecera(1);
+    agregar_registro(archivo, 0, 1, {0x11});
+    archivo[13] = 2;
+    assert(!valida(archivo));
 
-    file = header(1);
-    append_record(file, bc8::format::MODE_RAW, 1, {0x11});
-    file[14] = 0;
-    assert(!valid(file));
+    archivo = cabecera(1);
+    agregar_registro(archivo, bc8::formato::MODO_RAW, 1, {0x11});
+    archivo[14] = 0;
+    assert(!valida(archivo));
 
-    file = header(4);
-    append_record(file, bc8::format::MODE_RLE, 4, {0x81, 0x55});
-    assert(!valid(file));
+    archivo = cabecera(4);
+    agregar_registro(archivo, bc8::formato::MODO_RLE, 4, {0x81, 0x55});
+    assert(!valida(archivo));
 
-    file = header(4);
-    append_record(file, bc8::format::MODE_RLE, 4,
+    archivo = cabecera(4);
+    agregar_registro(archivo, bc8::formato::MODO_RLE, 4,
                   {0x02, 0x41, 0x42});
-    assert(!valid(file));
+    assert(!valida(archivo));
 
-    file = header(3);
-    append_record(file, bc8::format::MODE_RLE, 3,
+    archivo = cabecera(3);
+    agregar_registro(archivo, bc8::formato::MODO_RLE, 3,
                   {0x83, 0x41});
-    assert(!valid(file));
+    assert(!valida(archivo));
 
-    file = header(1);
-    append_record(file, bc8::format::MODE_RAW, 1, {0x11});
-    file.push_back(0xFF);
-    assert(!valid(file));
+    archivo = cabecera(1);
+    agregar_registro(archivo, bc8::formato::MODO_RAW, 1, {0x11});
+    archivo.push_back(0xFF);
+    assert(!valida(archivo));
 
-    file = header(2);
-    append_record(file, bc8::format::MODE_RAW, 1, {0x11});
-    assert(!valid(file));
+    archivo = cabecera(2);
+    agregar_registro(archivo, bc8::formato::MODO_RAW, 1, {0x11});
+    assert(!valida(archivo));
 }
 
 } // namespace
 
 int main() {
-    test_empty_and_raw();
-    test_rle_runs_literals_and_blocks();
-    test_rejects_malformed_containers();
+    probar_vacio_y_crudo();
+    probar_rle_secuencias_literales_y_bloques();
+    probar_rechaza_contenedores_malformados();
     return 0;
 }

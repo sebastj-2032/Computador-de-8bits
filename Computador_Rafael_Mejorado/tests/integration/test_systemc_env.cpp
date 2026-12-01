@@ -2,21 +2,21 @@
 #include <cassert>
 #include "hardware/common/types.h"
 
-SC_MODULE(TestEnvModule) {
+SC_MODULE(ModuloEntornoPrueba) {
     sc_in<bool> clk;
-    sc_out<int> cycle_count;
+    sc_out<int> cuenta_ciclos;
 
-    int counter = 0;
+    int contador = 0;
 
-    SC_CTOR(TestEnvModule) {
-        SC_METHOD(count_cycles);
+    SC_CTOR(ModuloEntornoPrueba) {
+        SC_METHOD(contar_ciclos);
         sensitive << clk.pos();
     }
 
-    void count_cycles() {
-        counter++;
-        cycle_count.write(counter);
-        if (counter >= 10) {
+    void contar_ciclos() {
+        contador++;
+        cuenta_ciclos.write(contador);
+        if (contador >= 10) {
             sc_stop();
         }
     }
@@ -28,16 +28,16 @@ int sc_main(int argc, char* argv[]) {
     std::cout << "[Integration Test] Ejecutando verificacion del entorno SystemC..." << std::endl;
 
     sc_clock clk("test_clk", 10, SC_NS);
-    sc_signal<int> cycle_count("cycle_count");
+    sc_signal<int> cuenta_ciclos("cycle_count");
 
-    TestEnvModule mod("mod");
-    mod.clk(clk);
-    mod.cycle_count(cycle_count);
+    ModuloEntornoPrueba modulo("modulo");
+    modulo.clk(clk);
+    modulo.cuenta_ciclos(cuenta_ciclos);
 
     sc_start();
 
-    std::cout << "[Integration Test] Ciclos contabilizados: " << cycle_count.read() << std::endl;
-    assert(cycle_count.read() == 10);
+    std::cout << "[Integration Test] Ciclos contabilizados: " << cuenta_ciclos.read() << std::endl;
+    assert(cuenta_ciclos.read() == 10);
     std::cout << "[Integration Test] Kernel de SystemC inicio y detuvo la simulacion correctamente." << std::endl;
 
     return 0;

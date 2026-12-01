@@ -22,18 +22,18 @@ int sc_main(int argc, char* argv[]) {
     // 1  0   1  |  0    1
     // 1  1   0  |  0    1
     // 1  1   1  |  1    1
-    const bool expected_sum[8]  = {0, 1, 1, 0, 1, 0, 0, 1};
-    const bool expected_cout[8] = {0, 0, 0, 1, 0, 1, 1, 1};
+    const bool suma_esperada[8]  = {0, 1, 1, 0, 1, 0, 0, 1};
+    const bool acarreo_esperado[8] = {0, 0, 0, 1, 0, 1, 1, 1};
 
-    int idx = 0;
+    int indice = 0;
     for (int a = 0; a <= 1; ++a) {
         for (int b = 0; b <= 1; ++b) {
             for (int cin = 0; cin <= 1; ++cin) {
                 bool s, c;
-                bc8::FullAdder::compute_logic(a, b, cin, s, c);
-                assert(s == expected_sum[idx]);
-                assert(c == expected_cout[idx]);
-                idx++;
+                bc8::SumadorCompleto::calcular_logica(a, b, cin, s, c);
+                assert(s == suma_esperada[indice]);
+                assert(c == acarreo_esperado[indice]);
+                indice++;
             }
         }
     }
@@ -46,14 +46,14 @@ int sc_main(int argc, char* argv[]) {
     sc_signal<bool> sig_sum("sig_sum");
     sc_signal<bool> sig_cout("sig_cout");
 
-    bc8::FullAdder fa("fa_instance");
+    bc8::SumadorCompleto fa("fa_instance");
     fa.a(sig_a);
     fa.b(sig_b);
     fa.cin(sig_cin);
-    fa.sum(sig_sum);
+    fa.suma(sig_sum);
     fa.cout(sig_cout);
 
-    idx = 0;
+    indice = 0;
     for (int a = 0; a <= 1; ++a) {
         for (int b = 0; b <= 1; ++b) {
             for (int cin = 0; cin <= 1; ++cin) {
@@ -63,9 +63,9 @@ int sc_main(int argc, char* argv[]) {
 
                 sc_start(1, SC_NS); // Avanzar tiempo para propagar eventos SystemC
 
-                assert(sig_sum.read() == expected_sum[idx]);
-                assert(sig_cout.read() == expected_cout[idx]);
-                idx++;
+                assert(sig_sum.read() == suma_esperada[indice]);
+                assert(sig_cout.read() == acarreo_esperado[indice]);
+                indice++;
             }
         }
     }

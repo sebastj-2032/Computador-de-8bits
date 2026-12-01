@@ -51,61 +51,61 @@ namespace bc8 {
 // ============================================================================
 SC_MODULE(Alu8) {
     // Entradas
-    sc_in<data_t>   operand_a;
-    sc_in<data_t>   operand_b;
-    sc_in<alu_op_t> alu_op;
+    sc_in<dato_t>   operando_a;
+    sc_in<dato_t>   operando_b;
+    sc_in<op_alu_t> op_alu;
 
     // Salidas
-    sc_out<data_t> result;
-    sc_out<bool>   flag_z;
-    sc_out<bool>   flag_c;
-    sc_out<bool>   flag_n;
+    sc_out<dato_t> resultado;
+    sc_out<bool>   bandera_z;
+    sc_out<bool>   bandera_c;
+    sc_out<bool>   bandera_n;
 
     // Sumador estructural de 8 bits (8 FullAdders en cascada) conectado a la ruta aritmetica
-    RippleCarryAdder8 rca;
-    sc_signal<data_t> rca_b;
-    sc_signal<bool>   rca_cin;
-    sc_signal<data_t> rca_sum;
-    sc_signal<bool>   rca_cout;
+    SumadorAcarreoOndulado8 sumador_ondulado;
+    sc_signal<dato_t> entrada_b_sumador;
+    sc_signal<bool>   acarreo_entrada_sumador;
+    sc_signal<dato_t> suma_sumador;
+    sc_signal<bool>   acarreo_salida_sumador;
 
     // Evaluacion aritmetica mediante el sumador/restador validado de la Fase 2.
     // is_sub = false: A + B; is_sub = true: A - B.
     // out_c hereda la convencion de Adder8: acarreo en suma, prestamo en resta.
-    static inline void evaluate_arith(data_t val_a, data_t val_b, bool is_sub,
-                                      data_t& res, bool& out_c) {
-        bool zero = false;
-        bool negative = false;
-        bool overflow = false;
-        data_t carries = 0;
-        Adder8::evaluate_logic(val_a, val_b, false, is_sub,
-                               res, out_c, zero, negative, overflow, carries);
+    static inline void evaluar_aritmetica(dato_t valor_a, dato_t valor_b, bool es_resta,
+                                      dato_t& resultado, bool& salida_c) {
+        bool cero = false;
+        bool negativo = false;
+        bool desbordamiento = false;
+        dato_t acarreos = 0;
+        Sumador8::evaluar_logica(valor_a, valor_b, false, es_resta,
+                               resultado, salida_c, cero, negativo, desbordamiento, acarreos);
     }
 
     // Evaluacion pura de la ALU, sin puertos SystemC.
-    static inline void evaluate_logic(data_t val_a, data_t val_b, alu_op_t op,
-                                      data_t& res, bool& out_z,
-                                      bool& out_c, bool& out_n) {
-        uint8_t a = (uint8_t)val_a;
-        uint8_t b = (uint8_t)val_b;
+    static inline void evaluar_logica(dato_t valor_a, dato_t valor_b, op_alu_t op,
+                                      dato_t& resultado, bool& salida_z,
+                                      bool& salida_c, bool& salida_n) {
+        uint8_t a = (uint8_t)valor_a;
+        uint8_t b = (uint8_t)valor_b;
         uint8_t r = 0;
         bool c = false;
 
         switch ((uint8_t)op) {
             case ALU_ADD:
-                evaluate_arith(val_a, val_b, false, res, c);
-                r = (uint8_t)res;
+                evaluar_aritmetica(valor_a, valor_b, false, resultado, c);
+                r = (uint8_t)resultado;
                 break;
             case ALU_SUB:
-                evaluate_arith(val_a, val_b, true, res, c);
-                r = (uint8_t)res;
+                evaluar_aritmetica(valor_a, valor_b, true, resultado, c);
+                r = (uint8_t)resultado;
                 break;
             case ALU_INC:
-                evaluate_arith(val_a, data_t(1), false, res, c);
-                r = (uint8_t)res;
+                evaluar_aritmetica(valor_a, dato_t(1), false, resultado, c);
+                r = (uint8_t)resultado;
                 break;
             case ALU_DEC:
-                evaluate_arith(val_a, data_t(1), true, res, c);
-                r = (uint8_t)res;
+                evaluar_aritmetica(valor_a, dato_t(1), true, resultado, c);
+                r = (uint8_t)resultado;
                 break;
             case ALU_AND:
                 r = (uint8_t)(a & b);
@@ -125,8 +125,8 @@ SC_MODULE(Alu8) {
                 break;
             case ALU_CMP:
                 // Misma operacion que SUB; la CPU descarta el resultado.
-                evaluate_arith(val_a, val_b, true, res, c);
-                r = (uint8_t)res;
+                evaluar_aritmetica(valor_a, valor_b, true, resultado, c);
+                r = (uint8_t)resultado;
                 break;
             default:
                 // Codigos reservados: comportamiento NOP determinista.
@@ -135,10 +135,10 @@ SC_MODULE(Alu8) {
                 break;
         }
 
-        res = data_t(r);
-        out_z = (r == 0);
-        out_c = c;
-        out_n = ((r >> 7) & 0x01) != 0;
+        resultado = dato_t(r);
+        salida_z = (r == 0);
+        salida_c = c;
+        salida_n = ((r >> 7) & 0x01) != 0;
     }
 
     // Prepara el operando B y el acarreo de entrada para el sumador estructural:
@@ -146,50 +146,50 @@ SC_MODULE(Alu8) {
     //   SUB/CMP: A + (~B) + 1  (complemento a dos)
     //   INC: A + 1 + 0
     //   DEC: A + (~1) + 1
-    void prepare_adder() {
-        switch ((uint8_t)alu_op.read()) {
+    void preparar_sumador() {
+        switch ((uint8_t)op_alu.read()) {
             case ALU_ADD:
-                rca_b.write(operand_b.read());
-                rca_cin.write(false);
+                entrada_b_sumador.write(operando_b.read());
+                acarreo_entrada_sumador.write(false);
                 break;
             case ALU_SUB:
             case ALU_CMP:
-                rca_b.write(data_t((uint8_t)(~(uint8_t)operand_b.read())));
-                rca_cin.write(true);
+                entrada_b_sumador.write(dato_t((uint8_t)(~(uint8_t)operando_b.read())));
+                acarreo_entrada_sumador.write(true);
                 break;
             case ALU_INC:
-                rca_b.write(data_t(1));
-                rca_cin.write(false);
+                entrada_b_sumador.write(dato_t(1));
+                acarreo_entrada_sumador.write(false);
                 break;
             case ALU_DEC:
-                rca_b.write(data_t((uint8_t)(~uint8_t(1))));
-                rca_cin.write(true);
+                entrada_b_sumador.write(dato_t((uint8_t)(~uint8_t(1))));
+                acarreo_entrada_sumador.write(true);
                 break;
             default:
-                rca_b.write(data_t(0));
-                rca_cin.write(false);
+                entrada_b_sumador.write(dato_t(0));
+                acarreo_entrada_sumador.write(false);
                 break;
         }
     }
 
     // Proceso combinacional principal de la ALU (usa RippleCarryAdder8 en aritmetica).
-    void compute() {
-        uint8_t a = (uint8_t)operand_a.read();
-        uint8_t b = (uint8_t)operand_b.read();
+    void calcular() {
+        uint8_t a = (uint8_t)operando_a.read();
+        uint8_t b = (uint8_t)operando_b.read();
         uint8_t r = 0;
         bool c = false;
 
-        switch ((uint8_t)alu_op.read()) {
+        switch ((uint8_t)op_alu.read()) {
             case ALU_ADD:
             case ALU_INC:
-                r = (uint8_t)rca_sum.read();
-                c = rca_cout.read();
+                r = (uint8_t)suma_sumador.read();
+                c = acarreo_salida_sumador.read();
                 break;
             case ALU_SUB:
             case ALU_DEC:
             case ALU_CMP:
-                r = (uint8_t)rca_sum.read();
-                c = !rca_cout.read(); // convencion de ByteCompress-8: C = borrow en resta
+                r = (uint8_t)suma_sumador.read();
+                c = !acarreo_salida_sumador.read(); // convencion de ByteCompress-8: C = borrow en resta
                 break;
             case ALU_AND:
                 r = (uint8_t)(a & b);
@@ -213,24 +213,24 @@ SC_MODULE(Alu8) {
                 break;
         }
 
-        result.write(data_t(r));
-        flag_z.write(r == 0);
-        flag_c.write(c);
-        flag_n.write(((r >> 7) & 0x01) != 0);
+        resultado.write(dato_t(r));
+        bandera_z.write(r == 0);
+        bandera_c.write(c);
+        bandera_n.write(((r >> 7) & 0x01) != 0);
     }
 
-    SC_CTOR(Alu8) : rca("rca") {
-        rca.a(operand_a);
-        rca.b(rca_b);
-        rca.cin(rca_cin);
-        rca.sum(rca_sum);
-        rca.cout(rca_cout);
+    SC_CTOR(Alu8) : sumador_ondulado("rca") {
+        sumador_ondulado.a(operando_a);
+        sumador_ondulado.b(entrada_b_sumador);
+        sumador_ondulado.cin(acarreo_entrada_sumador);
+        sumador_ondulado.suma(suma_sumador);
+        sumador_ondulado.cout(acarreo_salida_sumador);
 
-        SC_METHOD(prepare_adder);
-        sensitive << operand_b << alu_op;
+        SC_METHOD(preparar_sumador);
+        sensitive << operando_b << op_alu;
 
-        SC_METHOD(compute);
-        sensitive << operand_a << operand_b << alu_op << rca_sum << rca_cout;
+        SC_METHOD(calcular);
+        sensitive << operando_a << operando_b << op_alu << suma_sumador << acarreo_salida_sumador;
     }
 };
 

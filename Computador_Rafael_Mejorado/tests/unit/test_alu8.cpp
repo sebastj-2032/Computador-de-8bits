@@ -5,12 +5,12 @@
 
 namespace {
 
-int g_failures = 0;
-uint64_t g_vectors = 0;
-uint32_t g_sc_cases = 0;
+int fallos_globales = 0;
+uint64_t vectores_globales = 0;
+uint32_t casos_sc_globales = 0;
 
-struct Expected {
-    uint8_t result;
+struct Esperado {
+    uint8_t resultado;
     bool z;
     bool c;
     bool n;
@@ -19,110 +19,110 @@ struct Expected {
 // ----------------------------------------------------------------------------
 // Modelo de referencia independiente (aritmetica entera, sin Adder8)
 // ----------------------------------------------------------------------------
-Expected model_add(uint8_t a, uint8_t b) {
-    unsigned sum = (unsigned)a + (unsigned)b;
-    uint8_t r = (uint8_t)(sum & 0xFFu);
-    return Expected{r, r == 0, sum > 0xFFu, ((r >> 7) & 1) != 0};
+Esperado modelo_suma(uint8_t a, uint8_t b) {
+    unsigned suma = (unsigned)a + (unsigned)b;
+    uint8_t r = (uint8_t)(suma & 0xFFu);
+    return Esperado{r, r == 0, suma > 0xFFu, ((r >> 7) & 1) != 0};
 }
 
-Expected model_sub(uint8_t a, uint8_t b) {
-    int diff = (int)a - (int)b;
-    uint8_t r = (uint8_t)(diff & 0xFF);
-    return Expected{r, r == 0, diff < 0, ((r >> 7) & 1) != 0};
+Esperado modelo_resta(uint8_t a, uint8_t b) {
+    int diferencia = (int)a - (int)b;
+    uint8_t r = (uint8_t)(diferencia & 0xFF);
+    return Esperado{r, r == 0, diferencia < 0, ((r >> 7) & 1) != 0};
 }
 
-Expected model_cmp(uint8_t a, uint8_t b) {
-    return model_sub(a, b);
+Esperado modelo_cmp(uint8_t a, uint8_t b) {
+    return modelo_resta(a, b);
 }
 
-Expected model_inc(uint8_t a) {
-    unsigned sum = (unsigned)a + 1u;
-    uint8_t r = (uint8_t)(sum & 0xFFu);
-    return Expected{r, r == 0, sum > 0xFFu, ((r >> 7) & 1) != 0};
+Esperado modelo_inc(uint8_t a) {
+    unsigned suma = (unsigned)a + 1u;
+    uint8_t r = (uint8_t)(suma & 0xFFu);
+    return Esperado{r, r == 0, suma > 0xFFu, ((r >> 7) & 1) != 0};
 }
 
-Expected model_dec(uint8_t a) {
-    int diff = (int)a - 1;
-    uint8_t r = (uint8_t)(diff & 0xFF);
-    return Expected{r, r == 0, diff < 0, ((r >> 7) & 1) != 0};
+Esperado modelo_dec(uint8_t a) {
+    int diferencia = (int)a - 1;
+    uint8_t r = (uint8_t)(diferencia & 0xFF);
+    return Esperado{r, r == 0, diferencia < 0, ((r >> 7) & 1) != 0};
 }
 
-Expected model_and(uint8_t a, uint8_t b) {
+Esperado modelo_y(uint8_t a, uint8_t b) {
     uint8_t r = (uint8_t)(a & b);
-    return Expected{r, r == 0, false, ((r >> 7) & 1) != 0};
+    return Esperado{r, r == 0, false, ((r >> 7) & 1) != 0};
 }
 
-Expected model_or(uint8_t a, uint8_t b) {
+Esperado modelo_o(uint8_t a, uint8_t b) {
     uint8_t r = (uint8_t)(a | b);
-    return Expected{r, r == 0, false, ((r >> 7) & 1) != 0};
+    return Esperado{r, r == 0, false, ((r >> 7) & 1) != 0};
 }
 
-Expected model_xor(uint8_t a, uint8_t b) {
+Esperado modelo_xor(uint8_t a, uint8_t b) {
     uint8_t r = (uint8_t)(a ^ b);
-    return Expected{r, r == 0, false, ((r >> 7) & 1) != 0};
+    return Esperado{r, r == 0, false, ((r >> 7) & 1) != 0};
 }
 
-Expected model_not(uint8_t a) {
+Esperado modelo_no(uint8_t a) {
     uint8_t r = (uint8_t)(~a);
-    return Expected{r, r == 0, false, ((r >> 7) & 1) != 0};
+    return Esperado{r, r == 0, false, ((r >> 7) & 1) != 0};
 }
 
 // ----------------------------------------------------------------------------
 // Comprobacion y reporte
 // ----------------------------------------------------------------------------
-void report_failure(const char* op_name, uint8_t a, uint8_t b, bool use_b,
-                    const Expected& exp, uint8_t act_r,
-                    bool act_z, bool act_c, bool act_n) {
-    ++g_failures;
-    if (g_failures > 20) {
+void reportar_fallo(const char* nombre_operacion, uint8_t a, uint8_t b, bool usar_b,
+                    const Esperado& esperado, uint8_t r_real,
+                    bool z_real, bool c_real, bool n_real) {
+    ++fallos_globales;
+    if (fallos_globales > 20) {
         return; // Evita inundar la salida si falla un barrido completo.
     }
 
-    std::cerr << "FALLO [" << op_name << "] A=0x" << std::hex << (int)a;
-    if (use_b) {
+    std::cerr << "FALLO [" << nombre_operacion << "] A=0x" << std::hex << (int)a;
+    if (usar_b) {
         std::cerr << " B=0x" << (int)b;
     }
     std::cerr << std::dec
-              << " | esperado R=0x" << std::hex << (int)exp.result
-              << " Z=" << exp.z << " C=" << exp.c << " N=" << exp.n
-              << " | obtenido R=0x" << (int)act_r
-              << " Z=" << act_z << " C=" << act_c << " N=" << act_n
+              << " | esperado R=0x" << std::hex << (int)esperado.resultado
+              << " Z=" << esperado.z << " C=" << esperado.c << " N=" << esperado.n
+              << " | obtenido R=0x" << (int)r_real
+              << " Z=" << z_real << " C=" << c_real << " N=" << n_real
               << std::dec << std::endl;
 }
 
-void check_pure(const char* op_name, bc8::AluOp op, uint8_t a, uint8_t b,
-                bool use_b, const Expected& exp) {
-    bc8::data_t res;
+void comprobar_puro(const char* nombre_operacion, bc8::OperacionAlu op, uint8_t a, uint8_t b,
+                bool usar_b, const Esperado& esperado) {
+    bc8::dato_t resultado;
     bool z = false;
     bool c = false;
     bool n = false;
 
-    bc8::Alu8::evaluate_logic(bc8::data_t(a), bc8::data_t(b),
-                              bc8::alu_op_t(static_cast<unsigned>(op)),
-                              res, z, c, n);
+    bc8::Alu8::evaluar_logica(bc8::dato_t(a), bc8::dato_t(b),
+                              bc8::op_alu_t(static_cast<unsigned>(op)),
+                              resultado, z, c, n);
 
-    ++g_vectors;
-    uint8_t act_r = (uint8_t)res;
-    if (act_r != exp.result || z != exp.z || c != exp.c || n != exp.n) {
-        report_failure(op_name, a, b, use_b, exp, act_r, z, c, n);
+    ++vectores_globales;
+    uint8_t r_real = (uint8_t)resultado;
+    if (r_real != esperado.resultado || z != esperado.z || c != esperado.c || n != esperado.n) {
+        reportar_fallo(nombre_operacion, a, b, usar_b, esperado, r_real, z, c, n);
     }
 }
 
-void exhaustive_binary(const char* op_name, bc8::AluOp op,
-                       Expected (*model)(uint8_t, uint8_t)) {
+void exhaustivo_binario(const char* nombre_operacion, bc8::OperacionAlu op,
+                       Esperado (*modelo)(uint8_t, uint8_t)) {
     for (unsigned a = 0; a < 256; ++a) {
         for (unsigned b = 0; b < 256; ++b) {
-            Expected exp = model((uint8_t)a, (uint8_t)b);
-            check_pure(op_name, op, (uint8_t)a, (uint8_t)b, true, exp);
+            Esperado esperado = modelo((uint8_t)a, (uint8_t)b);
+            comprobar_puro(nombre_operacion, op, (uint8_t)a, (uint8_t)b, true, esperado);
         }
     }
 }
 
-void exhaustive_unary(const char* op_name, bc8::AluOp op,
-                      Expected (*model)(uint8_t)) {
+void exhaustivo_unario(const char* nombre_operacion, bc8::OperacionAlu op,
+                      Esperado (*modelo)(uint8_t)) {
     for (unsigned a = 0; a < 256; ++a) {
-        Expected exp = model((uint8_t)a);
-        check_pure(op_name, op, (uint8_t)a, 0x00, false, exp);
+        Esperado esperado = modelo((uint8_t)a);
+        comprobar_puro(nombre_operacion, op, (uint8_t)a, 0x00, false, esperado);
     }
 }
 
@@ -140,47 +140,47 @@ int sc_main(int argc, char* argv[]) {
     // ------------------------------------------------------------------
     // Conexion SystemC
     // ------------------------------------------------------------------
-    sc_signal<bc8::data_t>   sig_a("sig_a");
-    sc_signal<bc8::data_t>   sig_b("sig_b");
-    sc_signal<bc8::alu_op_t> sig_op("sig_op");
+    sc_signal<bc8::dato_t>   sig_a("sig_a");
+    sc_signal<bc8::dato_t>   sig_b("sig_b");
+    sc_signal<bc8::op_alu_t> sig_op("sig_op");
 
-    sc_signal<bc8::data_t> sig_result("sig_result");
+    sc_signal<bc8::dato_t> sig_result("sig_result");
     sc_signal<bool>        sig_z("sig_z");
     sc_signal<bool>        sig_c("sig_c");
     sc_signal<bool>        sig_n("sig_n");
 
-    bc8::Alu8 alu("alu8_instance");
-    alu.operand_a(sig_a);
-    alu.operand_b(sig_b);
-    alu.alu_op(sig_op);
-    alu.result(sig_result);
-    alu.flag_z(sig_z);
-    alu.flag_c(sig_c);
-    alu.flag_n(sig_n);
+    bc8::Alu8 operacion_alu("alu8_instance");
+    operacion_alu.operando_a(sig_a);
+    operacion_alu.operando_b(sig_b);
+    operacion_alu.op_alu(sig_op);
+    operacion_alu.resultado(sig_result);
+    operacion_alu.bandera_z(sig_z);
+    operacion_alu.bandera_c(sig_c);
+    operacion_alu.bandera_n(sig_n);
 
-    auto run_sc_case = [&](bc8::AluOp op, uint8_t a, uint8_t b,
-                           uint8_t exp_r, bool exp_z, bool exp_c, bool exp_n,
-                           const char* desc) {
+    auto ejecutar_caso_sc = [&](bc8::OperacionAlu op, uint8_t a, uint8_t b,
+                           uint8_t r_esperado, bool z_esperado, bool c_esperado, bool n_esperado,
+                           const char* descripcion) {
         sig_a.write(a);
         sig_b.write(b);
-        sig_op.write(bc8::alu_op_t(static_cast<unsigned>(op)));
+        sig_op.write(bc8::op_alu_t(static_cast<unsigned>(op)));
         sc_start(1, SC_NS);
 
-        uint8_t act_r = (uint8_t)sig_result.read();
-        bool act_z = sig_z.read();
-        bool act_c = sig_c.read();
-        bool act_n = sig_n.read();
+        uint8_t r_real = (uint8_t)sig_result.read();
+        bool z_real = sig_z.read();
+        bool c_real = sig_c.read();
+        bool n_real = sig_n.read();
 
-        ++g_sc_cases;
-        if (act_r != exp_r || act_z != exp_z || act_c != exp_c || act_n != exp_n) {
-            Expected exp{exp_r, exp_z, exp_c, exp_n};
-            report_failure(desc, a, b, true, exp, act_r, act_z, act_c, act_n);
+        ++casos_sc_globales;
+        if (r_real != r_esperado || z_real != z_esperado || c_real != c_esperado || n_real != n_esperado) {
+            Esperado esperado{r_esperado, z_esperado, c_esperado, n_esperado};
+            reportar_fallo(descripcion, a, b, true, esperado, r_real, z_real, c_real, n_real);
             return;
         }
 
-        std::cout << "  [PASS] " << desc << " -> R=0x" << std::hex
-                  << (int)act_r << std::dec << " [Z=" << act_z
-                  << " C=" << act_c << " N=" << act_n << "]" << std::endl;
+        std::cout << "  [PASS] " << descripcion << " -> R=0x" << std::hex
+                  << (int)r_real << std::dec << " [Z=" << z_real
+                  << " C=" << c_real << " N=" << n_real << "]" << std::endl;
     };
 
     // ------------------------------------------------------------------
@@ -188,103 +188,103 @@ int sc_main(int argc, char* argv[]) {
     // ------------------------------------------------------------------
     std::cout << "\n--- 1. Aritmetica: ADD / SUB / INC / DEC ---" << std::endl;
 
-    run_sc_case(bc8::ALU_ADD, 0x00, 0x00, 0x00, true,  false, false, "ADD 0x00 + 0x00 = 0x00 (Z=1)");
-    run_sc_case(bc8::ALU_ADD, 0x05, 0x07, 0x0C, false, false, false, "ADD 0x05 + 0x07 = 0x0C");
-    run_sc_case(bc8::ALU_ADD, 0xFF, 0x01, 0x00, true,  true,  false, "ADD 0xFF + 0x01 = 0x00 (C=1, Z=1)");
-    run_sc_case(bc8::ALU_ADD, 0xFF, 0xFF, 0xFE, false, true,  true,  "ADD 0xFF + 0xFF = 0xFE (C=1, N=1)");
-    run_sc_case(bc8::ALU_ADD, 0x7F, 0x01, 0x80, false, false, true,  "ADD 0x7F + 0x01 = 0x80 (N=1, sin V)");
+    ejecutar_caso_sc(bc8::ALU_ADD, 0x00, 0x00, 0x00, true,  false, false, "ADD 0x00 + 0x00 = 0x00 (Z=1)");
+    ejecutar_caso_sc(bc8::ALU_ADD, 0x05, 0x07, 0x0C, false, false, false, "ADD 0x05 + 0x07 = 0x0C");
+    ejecutar_caso_sc(bc8::ALU_ADD, 0xFF, 0x01, 0x00, true,  true,  false, "ADD 0xFF + 0x01 = 0x00 (C=1, Z=1)");
+    ejecutar_caso_sc(bc8::ALU_ADD, 0xFF, 0xFF, 0xFE, false, true,  true,  "ADD 0xFF + 0xFF = 0xFE (C=1, N=1)");
+    ejecutar_caso_sc(bc8::ALU_ADD, 0x7F, 0x01, 0x80, false, false, true,  "ADD 0x7F + 0x01 = 0x80 (N=1, sin V)");
 
-    run_sc_case(bc8::ALU_SUB, 0x0A, 0x04, 0x06, false, false, false, "SUB 0x0A - 0x04 = 0x06 (sin prestamo)");
-    run_sc_case(bc8::ALU_SUB, 0x07, 0x07, 0x00, true,  false, false, "SUB 0x07 - 0x07 = 0x00 (Z=1)");
-    run_sc_case(bc8::ALU_SUB, 0x04, 0x0A, 0xFA, false, true,  true,  "SUB 0x04 - 0x0A = 0xFA (C=1 prestamo, N=1)");
-    run_sc_case(bc8::ALU_SUB, 0x00, 0x01, 0xFF, false, true,  true,  "SUB 0x00 - 0x01 = 0xFF (C=1 prestamo, N=1)");
-    run_sc_case(bc8::ALU_SUB, 0x00, 0xFF, 0x01, false, true,  false, "SUB 0x00 - 0xFF = 0x01 (C=1 prestamo, N=0)");
+    ejecutar_caso_sc(bc8::ALU_SUB, 0x0A, 0x04, 0x06, false, false, false, "SUB 0x0A - 0x04 = 0x06 (sin prestamo)");
+    ejecutar_caso_sc(bc8::ALU_SUB, 0x07, 0x07, 0x00, true,  false, false, "SUB 0x07 - 0x07 = 0x00 (Z=1)");
+    ejecutar_caso_sc(bc8::ALU_SUB, 0x04, 0x0A, 0xFA, false, true,  true,  "SUB 0x04 - 0x0A = 0xFA (C=1 prestamo, N=1)");
+    ejecutar_caso_sc(bc8::ALU_SUB, 0x00, 0x01, 0xFF, false, true,  true,  "SUB 0x00 - 0x01 = 0xFF (C=1 prestamo, N=1)");
+    ejecutar_caso_sc(bc8::ALU_SUB, 0x00, 0xFF, 0x01, false, true,  false, "SUB 0x00 - 0xFF = 0x01 (C=1 prestamo, N=0)");
 
-    run_sc_case(bc8::ALU_INC, 0x41, 0xFF, 0x42, false, false, false, "INC 0x41 = 0x42 (ignora operand_b)");
-    run_sc_case(bc8::ALU_INC, 0x7F, 0x00, 0x80, false, false, true,  "INC 0x7F = 0x80 (N=1)");
-    run_sc_case(bc8::ALU_INC, 0xFF, 0x00, 0x00, true,  true,  false, "INC 0xFF = 0x00 (C=1, Z=1)");
+    ejecutar_caso_sc(bc8::ALU_INC, 0x41, 0xFF, 0x42, false, false, false, "INC 0x41 = 0x42 (ignora operand_b)");
+    ejecutar_caso_sc(bc8::ALU_INC, 0x7F, 0x00, 0x80, false, false, true,  "INC 0x7F = 0x80 (N=1)");
+    ejecutar_caso_sc(bc8::ALU_INC, 0xFF, 0x00, 0x00, true,  true,  false, "INC 0xFF = 0x00 (C=1, Z=1)");
 
-    run_sc_case(bc8::ALU_DEC, 0x01, 0xFF, 0x00, true,  false, false, "DEC 0x01 = 0x00 (ignora operand_b, Z=1)");
-    run_sc_case(bc8::ALU_DEC, 0x00, 0x00, 0xFF, false, true,  true,  "DEC 0x00 = 0xFF (C=1 prestamo, N=1)");
-    run_sc_case(bc8::ALU_DEC, 0x80, 0x00, 0x7F, false, false, false, "DEC 0x80 = 0x7F (sin prestamo)");
+    ejecutar_caso_sc(bc8::ALU_DEC, 0x01, 0xFF, 0x00, true,  false, false, "DEC 0x01 = 0x00 (ignora operand_b, Z=1)");
+    ejecutar_caso_sc(bc8::ALU_DEC, 0x00, 0x00, 0xFF, false, true,  true,  "DEC 0x00 = 0xFF (C=1 prestamo, N=1)");
+    ejecutar_caso_sc(bc8::ALU_DEC, 0x80, 0x00, 0x7F, false, false, false, "DEC 0x80 = 0x7F (sin prestamo)");
 
     std::cout << "\n--- 2. Logica: AND / OR / XOR / NOT ---" << std::endl;
 
-    run_sc_case(bc8::ALU_AND, 0xF0, 0x0F, 0x00, true,  false, false, "AND 0xF0 & 0x0F = 0x00 (Z=1, C=0)");
-    run_sc_case(bc8::ALU_AND, 0xFF, 0xAA, 0xAA, false, false, true,  "AND 0xFF & 0xAA = 0xAA (N=1, C=0)");
-    run_sc_case(bc8::ALU_OR,  0xF0, 0x0F, 0xFF, false, false, true,  "OR  0xF0 | 0x0F = 0xFF (N=1, C=0)");
-    run_sc_case(bc8::ALU_OR,  0x00, 0x00, 0x00, true,  false, false, "OR  0x00 | 0x00 = 0x00 (Z=1, C=0)");
-    run_sc_case(bc8::ALU_XOR, 0xFF, 0xFF, 0x00, true,  false, false, "XOR 0xFF ^ 0xFF = 0x00 (Z=1, C=0)");
-    run_sc_case(bc8::ALU_XOR, 0xAA, 0x55, 0xFF, false, false, true,  "XOR 0xAA ^ 0x55 = 0xFF (N=1, C=0)");
-    run_sc_case(bc8::ALU_NOT, 0x00, 0xFF, 0xFF, false, false, true,  "NOT 0x00 = 0xFF (ignora operand_b, N=1, C=0)");
-    run_sc_case(bc8::ALU_NOT, 0xFF, 0x00, 0x00, true,  false, false, "NOT 0xFF = 0x00 (Z=1, C=0)");
-    run_sc_case(bc8::ALU_NOT, 0x80, 0x00, 0x7F, false, false, false, "NOT 0x80 = 0x7F (N=0, C=0)");
+    ejecutar_caso_sc(bc8::ALU_AND, 0xF0, 0x0F, 0x00, true,  false, false, "AND 0xF0 & 0x0F = 0x00 (Z=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_AND, 0xFF, 0xAA, 0xAA, false, false, true,  "AND 0xFF & 0xAA = 0xAA (N=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_OR,  0xF0, 0x0F, 0xFF, false, false, true,  "OR  0xF0 | 0x0F = 0xFF (N=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_OR,  0x00, 0x00, 0x00, true,  false, false, "OR  0x00 | 0x00 = 0x00 (Z=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_XOR, 0xFF, 0xFF, 0x00, true,  false, false, "XOR 0xFF ^ 0xFF = 0x00 (Z=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_XOR, 0xAA, 0x55, 0xFF, false, false, true,  "XOR 0xAA ^ 0x55 = 0xFF (N=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_NOT, 0x00, 0xFF, 0xFF, false, false, true,  "NOT 0x00 = 0xFF (ignora operand_b, N=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_NOT, 0xFF, 0x00, 0x00, true,  false, false, "NOT 0xFF = 0x00 (Z=1, C=0)");
+    ejecutar_caso_sc(bc8::ALU_NOT, 0x80, 0x00, 0x7F, false, false, false, "NOT 0x80 = 0x7F (N=0, C=0)");
 
     std::cout << "\n--- 3. Comparacion: CMP (interpretacion sin signo) ---" << std::endl;
 
-    run_sc_case(bc8::ALU_CMP, 0x2A, 0x2A, 0x00, true,  false, false, "CMP 0x2A == 0x2A (Z=1)");
-    run_sc_case(bc8::ALU_CMP, 0x2A, 0x10, 0x1A, false, false, false, "CMP 0x2A > 0x10 (C=0, Z=0)");
-    run_sc_case(bc8::ALU_CMP, 0x10, 0x2A, 0xE6, false, true,  true,  "CMP 0x10 < 0x2A (C=1 prestamo, N=1)");
-    run_sc_case(bc8::ALU_CMP, 0x80, 0x7F, 0x01, false, false, false, "CMP 0x80 > 0x7F como unsigned");
-    run_sc_case(bc8::ALU_CMP, 0x7F, 0x80, 0xFF, false, true,  true,  "CMP 0x7F < 0x80 como unsigned");
+    ejecutar_caso_sc(bc8::ALU_CMP, 0x2A, 0x2A, 0x00, true,  false, false, "CMP 0x2A == 0x2A (Z=1)");
+    ejecutar_caso_sc(bc8::ALU_CMP, 0x2A, 0x10, 0x1A, false, false, false, "CMP 0x2A > 0x10 (C=0, Z=0)");
+    ejecutar_caso_sc(bc8::ALU_CMP, 0x10, 0x2A, 0xE6, false, true,  true,  "CMP 0x10 < 0x2A (C=1 prestamo, N=1)");
+    ejecutar_caso_sc(bc8::ALU_CMP, 0x80, 0x7F, 0x01, false, false, false, "CMP 0x80 > 0x7F como unsigned");
+    ejecutar_caso_sc(bc8::ALU_CMP, 0x7F, 0x80, 0xFF, false, true,  true,  "CMP 0x7F < 0x80 como unsigned");
 
     std::cout << "\n--- 4. Codigos de operacion reservados (NOP determinista) ---" << std::endl;
 
-    run_sc_case(static_cast<bc8::AluOp>(0x9), 0xAA, 0x55, 0x00, true, false, false, "OP 0x9 reservado -> 0x00, Z=1");
-    run_sc_case(static_cast<bc8::AluOp>(0xF), 0xAA, 0x55, 0x00, true, false, false, "OP 0xF reservado -> 0x00, Z=1");
+    ejecutar_caso_sc(static_cast<bc8::OperacionAlu>(0x9), 0xAA, 0x55, 0x00, true, false, false, "OP 0x9 reservado -> 0x00, Z=1");
+    ejecutar_caso_sc(static_cast<bc8::OperacionAlu>(0xF), 0xAA, 0x55, 0x00, true, false, false, "OP 0xF reservado -> 0x00, Z=1");
 
     // ------------------------------------------------------------------
     // Verificacion exhaustiva contra modelo de referencia independiente
     // ------------------------------------------------------------------
     std::cout << "\n--- 5. Verificacion exhaustiva contra modelo independiente ---" << std::endl;
 
-    auto run_binary = [&](const char* name, bc8::AluOp op,
-                          Expected (*model)(uint8_t, uint8_t)) {
-        int before = g_failures;
-        exhaustive_binary(name, op, model);
-        if (g_failures == before) {
-            std::cout << "  [PASS] " << name << ": 65,536 vectores." << std::endl;
+    auto ejecutar_binario = [&](const char* nombre, bc8::OperacionAlu op,
+                          Esperado (*modelo)(uint8_t, uint8_t)) {
+        int antes = fallos_globales;
+        exhaustivo_binario(nombre, op, modelo);
+        if (fallos_globales == antes) {
+            std::cout << "  [PASS] " << nombre << ": 65,536 vectores." << std::endl;
         } else {
-            std::cout << "  [FAIL] " << name << ": " << (g_failures - before)
+            std::cout << "  [FAIL] " << nombre << ": " << (fallos_globales - antes)
                       << " vectores con discrepancia." << std::endl;
         }
     };
 
-    auto run_unary = [&](const char* name, bc8::AluOp op,
-                         Expected (*model)(uint8_t)) {
-        int before = g_failures;
-        exhaustive_unary(name, op, model);
-        if (g_failures == before) {
-            std::cout << "  [PASS] " << name << ": 256 vectores." << std::endl;
+    auto ejecutar_unario = [&](const char* nombre, bc8::OperacionAlu op,
+                         Esperado (*modelo)(uint8_t)) {
+        int antes = fallos_globales;
+        exhaustivo_unario(nombre, op, modelo);
+        if (fallos_globales == antes) {
+            std::cout << "  [PASS] " << nombre << ": 256 vectores." << std::endl;
         } else {
-            std::cout << "  [FAIL] " << name << ": " << (g_failures - before)
+            std::cout << "  [FAIL] " << nombre << ": " << (fallos_globales - antes)
                       << " vectores con discrepancia." << std::endl;
         }
     };
 
-    run_binary("ADD", bc8::ALU_ADD, model_add);
-    run_binary("SUB", bc8::ALU_SUB, model_sub);
-    run_binary("CMP", bc8::ALU_CMP, model_cmp);
-    run_binary("AND", bc8::ALU_AND, model_and);
-    run_binary("OR",  bc8::ALU_OR,  model_or);
-    run_binary("XOR", bc8::ALU_XOR, model_xor);
-    run_unary("INC", bc8::ALU_INC, model_inc);
-    run_unary("DEC", bc8::ALU_DEC, model_dec);
-    run_unary("NOT", bc8::ALU_NOT, model_not);
+    ejecutar_binario("ADD", bc8::ALU_ADD, modelo_suma);
+    ejecutar_binario("SUB", bc8::ALU_SUB, modelo_resta);
+    ejecutar_binario("CMP", bc8::ALU_CMP, modelo_cmp);
+    ejecutar_binario("AND", bc8::ALU_AND, modelo_y);
+    ejecutar_binario("OR",  bc8::ALU_OR,  modelo_o);
+    ejecutar_binario("XOR", bc8::ALU_XOR, modelo_xor);
+    ejecutar_unario("INC", bc8::ALU_INC, modelo_inc);
+    ejecutar_unario("DEC", bc8::ALU_DEC, modelo_dec);
+    ejecutar_unario("NOT", bc8::ALU_NOT, modelo_no);
 
     // Codigos no asignados: 7 codigos x 256 valores de A = 1,792 vectores.
-    int before_reserved = g_failures;
-    Expected exp_reserved{0x00, true, false, false};
-    for (unsigned code = 0x9; code <= 0xF; ++code) {
+    int antes_reservada = fallos_globales;
+    Esperado reservada_esperada{0x00, true, false, false};
+    for (unsigned codigo = 0x9; codigo <= 0xF; ++codigo) {
         for (unsigned a = 0; a < 256; ++a) {
-            check_pure("RESERVADO", static_cast<bc8::AluOp>(code),
-                       (uint8_t)a, 0x5A, true, exp_reserved);
+            comprobar_puro("RESERVADO", static_cast<bc8::OperacionAlu>(codigo),
+                       (uint8_t)a, 0x5A, true, reservada_esperada);
         }
     }
-    if (g_failures == before_reserved) {
+    if (fallos_globales == antes_reservada) {
         std::cout << "  [PASS] RESERVADOS (0x9-0xF): 1,792 vectores." << std::endl;
     } else {
-        std::cout << "  [FAIL] RESERVADOS (0x9-0xF): " << (g_failures - before_reserved)
+        std::cout << "  [FAIL] RESERVADOS (0x9-0xF): " << (fallos_globales - antes_reservada)
                   << " vectores con discrepancia." << std::endl;
     }
 
@@ -292,15 +292,15 @@ int sc_main(int argc, char* argv[]) {
     // Resumen
     // ------------------------------------------------------------------
     std::cout << "\n==========================================================" << std::endl;
-    std::cout << "  Vectores puros verificados : " << g_vectors << std::endl;
-    std::cout << "  Casos SystemC verificados  : " << g_sc_cases << std::endl;
-    std::cout << "  Fallos                     : " << g_failures << std::endl;
-    if (g_failures == 0) {
+    std::cout << "  Vectores puros verificados : " << vectores_globales << std::endl;
+    std::cout << "  Casos SystemC verificados  : " << casos_sc_globales << std::endl;
+    std::cout << "  Fallos                     : " << fallos_globales << std::endl;
+    if (fallos_globales == 0) {
         std::cout << "  Alu8: TODAS LAS PRUEBAS PASARON CON EXITO." << std::endl;
     } else {
         std::cout << "  Alu8: SE DETECTARON FALLOS." << std::endl;
     }
     std::cout << "==========================================================" << std::endl;
 
-    return (g_failures == 0) ? 0 : 1;
+    return (fallos_globales == 0) ? 0 : 1;
 }

@@ -10,87 +10,87 @@ int sc_main(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
 
-    sc_clock clk("system_clk", sc_time(bc8::DEFAULT_CLOCK_PERIOD_NS, SC_NS));
+    sc_clock clk("system_clk", sc_time(bc8::PERIODO_RELOJ_PREDETERMINADO_NS, SC_NS));
     sc_signal<bool> reset("system_reset");
 
-    sc_signal<bc8::addr_t> instruction_address("instruction_address");
-    sc_signal<bc8::data_t> instruction_data("instruction_data");
-    sc_signal<bool> instruction_range_error("instruction_range_error");
+    sc_signal<bc8::direccion_t> direccion_instruccion("instruction_address");
+    sc_signal<bc8::dato_t> dato_instruccion("instruction_data");
+    sc_signal<bool> error_rango_instruccion("instruction_range_error");
 
-    sc_signal<bc8::addr_t> data_address("data_address");
-    sc_signal<bc8::data_t> data_write_data("data_write_data");
-    sc_signal<bool> data_read_enable("data_read_enable");
-    sc_signal<bool> data_write_enable("data_write_enable");
-    sc_signal<bc8::data_t> data_read_data("data_read_data");
-    sc_signal<bool> data_range_error("data_range_error");
+    sc_signal<bc8::direccion_t> direccion_datos("data_address");
+    sc_signal<bc8::dato_t> dato_escritura_datos("data_write_data");
+    sc_signal<bool> habilitar_lectura_datos("data_read_enable");
+    sc_signal<bool> habilitar_escritura_datos("data_write_enable");
+    sc_signal<bc8::dato_t> dato_lectura_datos("data_read_data");
+    sc_signal<bool> error_rango_datos("data_range_error");
 
-    sc_signal<sc_dt::sc_uint<8>> io_port("io_port");
-    sc_signal<bc8::data_t> io_write_data("io_write_data");
-    sc_signal<bool> io_read_enable("io_read_enable");
-    sc_signal<bool> io_write_enable("io_write_enable");
-    sc_signal<bc8::data_t> io_read_data("io_read_data");
+    sc_signal<sc_dt::sc_uint<8>> puerto_io("io_port");
+    sc_signal<bc8::dato_t> dato_escritura_io("io_write_data");
+    sc_signal<bool> habilitar_lectura_io("io_read_enable");
+    sc_signal<bool> habilitar_escritura_io("io_write_enable");
+    sc_signal<bc8::dato_t> dato_lectura_io("io_read_data");
 
-    sc_signal<bool> halted("halted");
-    sc_signal<bool> instruction_error("instruction_error");
-    sc_signal<bool> instruction_address_error("instruction_address_error");
-    sc_signal<bool> stack_error("stack_error");
+    sc_signal<bool> detenida("halted");
+    sc_signal<bool> error_instruccion("instruction_error");
+    sc_signal<bool> error_direccion_instruccion("instruction_address_error");
+    sc_signal<bool> error_pila("stack_error");
 
-    bc8::InstructionMemory instruction_memory("instruction_memory");
-    instruction_memory.addr(instruction_address);
-    instruction_memory.data_out(instruction_data);
-    instruction_memory.error_out_of_range(instruction_range_error);
+    bc8::MemoriaInstrucciones memoria_instrucciones("instruction_memory");
+    memoria_instrucciones.direccion(direccion_instruccion);
+    memoria_instrucciones.dato_salida(dato_instruccion);
+    memoria_instrucciones.error_fuera_rango(error_rango_instruccion);
 
-    bc8::DataMemory data_memory("data_memory");
-    data_memory.clk(clk);
-    data_memory.reset(reset);
-    data_memory.addr(data_address);
-    data_memory.data_in(data_write_data);
-    data_memory.write_en(data_write_enable);
-    data_memory.read_en(data_read_enable);
-    data_memory.data_out(data_read_data);
-    data_memory.error_out_of_range(data_range_error);
+    bc8::MemoriaDatos memoria_datos("data_memory");
+    memoria_datos.clk(clk);
+    memoria_datos.reset(reset);
+    memoria_datos.direccion(direccion_datos);
+    memoria_datos.dato_entrada(dato_escritura_datos);
+    memoria_datos.habilitar_escritura(habilitar_escritura_datos);
+    memoria_datos.habilitar_lectura(habilitar_lectura_datos);
+    memoria_datos.dato_salida(dato_lectura_datos);
+    memoria_datos.error_fuera_rango(error_rango_datos);
 
     bc8::Cpu cpu("cpu");
     cpu.clk(clk);
     cpu.reset(reset);
-    cpu.instruction_address(instruction_address);
-    cpu.instruction_data(instruction_data);
-    cpu.data_address(data_address);
-    cpu.data_write_data(data_write_data);
-    cpu.data_read_enable(data_read_enable);
-    cpu.data_write_enable(data_write_enable);
-    cpu.data_read_data(data_read_data);
-    cpu.io_port(io_port);
-    cpu.io_write_data(io_write_data);
-    cpu.io_read_enable(io_read_enable);
-    cpu.io_write_enable(io_write_enable);
-    cpu.io_read_data(io_read_data);
-    cpu.halted(halted);
-    cpu.instruction_error(instruction_error);
-    cpu.instruction_address_error(instruction_address_error);
-    cpu.stack_error(stack_error);
+    cpu.direccion_instruccion(direccion_instruccion);
+    cpu.dato_instruccion(dato_instruccion);
+    cpu.direccion_datos(direccion_datos);
+    cpu.dato_escritura_datos(dato_escritura_datos);
+    cpu.habilitar_lectura_datos(habilitar_lectura_datos);
+    cpu.habilitar_escritura_datos(habilitar_escritura_datos);
+    cpu.dato_lectura_datos(dato_lectura_datos);
+    cpu.puerto_io(puerto_io);
+    cpu.dato_escritura_io(dato_escritura_io);
+    cpu.habilitar_lectura_io(habilitar_lectura_io);
+    cpu.habilitar_escritura_io(habilitar_escritura_io);
+    cpu.dato_lectura_io(dato_lectura_io);
+    cpu.detenida(detenida);
+    cpu.error_instruccion(error_instruccion);
+    cpu.error_direccion_instruccion(error_direccion_instruccion);
+    cpu.error_pila(error_pila);
 
-    bc8::ByteStreamIO byte_stream_io("byte_stream_io");
-    byte_stream_io.clk(clk);
-    byte_stream_io.reset(reset);
-    byte_stream_io.port(io_port);
-    byte_stream_io.cpu_write_data(io_write_data);
-    byte_stream_io.cpu_read_enable(io_read_enable);
-    byte_stream_io.cpu_write_enable(io_write_enable);
-    byte_stream_io.cpu_read_data(io_read_data);
+    bc8::ByteStreamIO flujo_bytes_io("byte_stream_io");
+    flujo_bytes_io.clk(clk);
+    flujo_bytes_io.reset(reset);
+    flujo_bytes_io.puerto(puerto_io);
+    flujo_bytes_io.dato_escritura_cpu(dato_escritura_io);
+    flujo_bytes_io.habilitar_lectura_cpu(habilitar_lectura_io);
+    flujo_bytes_io.habilitar_escritura_cpu(habilitar_escritura_io);
+    flujo_bytes_io.dato_lectura_cpu(dato_lectura_io);
 
-    bc8::isa::Assembler program;
-    program.ldi(0, 0x28);
-    program.ldi(1, 0x14);
-    program.alu(bc8::isa::AluOp8::ADD, 0, 1);
-    program.halt();
-    if (!program.finalize()) {
-        std::cerr << "Assembler error: " << program.error() << std::endl;
+    bc8::isa::Ensamblador programa;
+    programa.ldi(0, 0x28);
+    programa.ldi(1, 0x14);
+    programa.operacion_alu(bc8::isa::OperacionAlu8::ADD, 0, 1);
+    programa.halt();
+    if (!programa.finalizar()) {
+        std::cerr << "Assembler error: " << programa.error() << std::endl;
         return 1;
     }
 
-    instruction_memory.clear();
-    if (!instruction_memory.load_program(program.image())) {
+    memoria_instrucciones.clear();
+    if (!memoria_instrucciones.cargar_programa(programa.imagen())) {
         std::cerr << "Unable to load demo program into instruction memory." << std::endl;
         return 1;
     }
@@ -100,27 +100,27 @@ int sc_main(int argc, char* argv[]) {
     sc_start(1, SC_NS);
 
     reset.write(false);
-    unsigned int cycles = 0;
-    for (; cycles < 100 && !halted.read(); ++cycles) {
-        sc_start(bc8::DEFAULT_CLOCK_PERIOD_NS, SC_NS);
+    unsigned int ciclos = 0;
+    for (; ciclos < 100 && !detenida.read(); ++ciclos) {
+        sc_start(bc8::PERIODO_RELOJ_PREDETERMINADO_NS, SC_NS);
     }
 
     std::cout << "ByteCompress-8 CPU demo\n"
-              << "halted=" << halted.read()
-              << " cycles=" << cycles
-              << " PC=0x" << std::hex << cpu.read_program_counter()
-              << " R0=0x" << (unsigned)cpu.read_register(0)
-              << " R1=0x" << (unsigned)cpu.read_register(1) << std::dec
+              << "halted=" << detenida.read()
+              << " cycles=" << ciclos
+              << " PC=0x" << std::hex << cpu.leer_contador_programa()
+              << " R0=0x" << (unsigned)cpu.leer_registro(0)
+              << " R1=0x" << (unsigned)cpu.leer_registro(1) << std::dec
               << std::endl;
 
-    if (!halted.read()) {
+    if (!detenida.read()) {
         std::cerr << "CPU did not halt before the simulation limit." << std::endl;
         return 1;
     }
-    if (instruction_error.read() || instruction_address_error.read() ||
-        stack_error.read()) {
+    if (error_instruccion.read() || error_direccion_instruccion.read() ||
+        error_pila.read()) {
         std::cerr << "CPU stopped with an execution error." << std::endl;
         return 1;
     }
-    return cpu.read_register(0) == 0x3C ? 0 : 1;
+    return cpu.leer_registro(0) == 0x3C ? 0 : 1;
 }

@@ -8,78 +8,78 @@
 #include "hardware/memory/instruction_memory.h"
 #include "hardware/peripherals/byte_stream_io.h"
 
-SC_MODULE(CpuByteStreamHarness) {
+SC_MODULE(ArnesCpuFlujoBytes) {
     sc_in<bool> clk;
     sc_in<bool> reset;
 
-    sc_signal<bc8::addr_t> instruction_address;
-    sc_signal<bc8::data_t> instruction_data;
-    sc_signal<bool> instruction_range_error;
-    sc_signal<bc8::addr_t> data_address;
-    sc_signal<bc8::data_t> data_write_data;
-    sc_signal<bool> data_read_enable;
-    sc_signal<bool> data_write_enable;
-    sc_signal<bc8::data_t> data_read_data;
-    sc_signal<bool> data_range_error;
-    sc_signal<sc_dt::sc_uint<8>> io_port;
-    sc_signal<bc8::data_t> io_write_data;
-    sc_signal<bool> io_read_enable;
-    sc_signal<bool> io_write_enable;
-    sc_signal<bc8::data_t> io_read_data;
-    sc_signal<bool> halted;
-    sc_signal<bool> instruction_error;
-    sc_signal<bool> instruction_address_error;
-    sc_signal<bool> stack_error;
+    sc_signal<bc8::direccion_t> direccion_instruccion;
+    sc_signal<bc8::dato_t> dato_instruccion;
+    sc_signal<bool> error_rango_instruccion;
+    sc_signal<bc8::direccion_t> direccion_datos;
+    sc_signal<bc8::dato_t> dato_escritura_datos;
+    sc_signal<bool> habilitar_lectura_datos;
+    sc_signal<bool> habilitar_escritura_datos;
+    sc_signal<bc8::dato_t> dato_lectura_datos;
+    sc_signal<bool> error_rango_datos;
+    sc_signal<sc_dt::sc_uint<8>> puerto_io;
+    sc_signal<bc8::dato_t> dato_escritura_io;
+    sc_signal<bool> habilitar_lectura_io;
+    sc_signal<bool> habilitar_escritura_io;
+    sc_signal<bc8::dato_t> dato_lectura_io;
+    sc_signal<bool> detenida;
+    sc_signal<bool> error_instruccion;
+    sc_signal<bool> error_direccion_instruccion;
+    sc_signal<bool> error_pila;
 
-    bc8::InstructionMemory instruction_memory;
-    bc8::DataMemory data_memory;
-    bc8::ByteStreamIO byte_stream_io;
+    bc8::MemoriaInstrucciones memoria_instrucciones;
+    bc8::MemoriaDatos memoria_datos;
+    bc8::ByteStreamIO flujo_bytes_io;
     bc8::Cpu cpu;
 
-    SC_CTOR(CpuByteStreamHarness)
-        : instruction_memory("instruction_memory"),
-          data_memory("data_memory"),
-          byte_stream_io("byte_stream_io"),
+    SC_CTOR(ArnesCpuFlujoBytes)
+        : memoria_instrucciones("instruction_memory"),
+          memoria_datos("data_memory"),
+          flujo_bytes_io("byte_stream_io"),
           cpu("cpu") {
-        instruction_memory.addr(instruction_address);
-        instruction_memory.data_out(instruction_data);
-        instruction_memory.error_out_of_range(instruction_range_error);
+        memoria_instrucciones.direccion(direccion_instruccion);
+        memoria_instrucciones.dato_salida(dato_instruccion);
+        memoria_instrucciones.error_fuera_rango(error_rango_instruccion);
 
-        data_memory.clk(clk);
-        data_memory.reset(reset);
-        data_memory.addr(data_address);
-        data_memory.data_in(data_write_data);
-        data_memory.write_en(data_write_enable);
-        data_memory.read_en(data_read_enable);
-        data_memory.data_out(data_read_data);
-        data_memory.error_out_of_range(data_range_error);
+        memoria_datos.clk(clk);
+        memoria_datos.reset(reset);
+        memoria_datos.direccion(direccion_datos);
+        memoria_datos.dato_entrada(dato_escritura_datos);
+        memoria_datos.habilitar_escritura(habilitar_escritura_datos);
+        memoria_datos.habilitar_lectura(habilitar_lectura_datos);
+        memoria_datos.dato_salida(dato_lectura_datos);
+        memoria_datos.error_fuera_rango(error_rango_datos);
 
         cpu.clk(clk);
         cpu.reset(reset);
-        cpu.instruction_address(instruction_address);
-        cpu.instruction_data(instruction_data);
-        cpu.data_address(data_address);
-        cpu.data_write_data(data_write_data);
-        cpu.data_read_enable(data_read_enable);
-        cpu.data_write_enable(data_write_enable);
-        cpu.data_read_data(data_read_data);
-        cpu.io_port(io_port);
-        cpu.io_write_data(io_write_data);
-        cpu.io_read_enable(io_read_enable);
-        cpu.io_write_enable(io_write_enable);
-        cpu.io_read_data(io_read_data);
-        cpu.halted(halted);
-        cpu.instruction_error(instruction_error);
-        cpu.instruction_address_error(instruction_address_error);
-        cpu.stack_error(stack_error);
+        cpu.direccion_instruccion(direccion_instruccion);
+        cpu.dato_instruccion(dato_instruccion);
+        cpu.direccion_datos(direccion_datos);
+        cpu.dato_escritura_datos(dato_escritura_datos);
+        cpu.habilitar_lectura_datos(habilitar_lectura_datos);
+        cpu.habilitar_escritura_datos(habilitar_escritura_datos);
+        cpu.dato_lectura_datos(dato_lectura_datos);
+        cpu.puerto_io(puerto_io);
+        cpu.dato_escritura_io(dato_escritura_io);
+        cpu.habilitar_lectura_io(habilitar_lectura_io);
+        cpu.habilitar_escritura_io(habilitar_escritura_io);
+        cpu.dato_lectura_io(dato_lectura_io);
+        cpu.detenida(detenida);
+        cpu.error_instruccion(error_instruccion);
+        cpu.error_direccion_instruccion(error_direccion_instruccion);
+        cpu.error_pila(error_pila);
 
-        byte_stream_io.clk(clk);
-        byte_stream_io.reset(reset);
-        byte_stream_io.port(io_port);
-        byte_stream_io.cpu_write_data(io_write_data);
-        byte_stream_io.cpu_read_enable(io_read_enable);
-        byte_stream_io.cpu_write_enable(io_write_enable);
-        byte_stream_io.cpu_read_data(io_read_data);
+        flujo_bytes_io.clk(clk);
+        flujo_bytes_io.reset(reset);
+        flujo_bytes_io.puerto(puerto_io);
+        flujo_bytes_io.dato_escritura_cpu(dato_escritura_io);
+        flujo_bytes_io.habilitar_lectura_cpu(habilitar_lectura_io);
+        flujo_bytes_io.habilitar_escritura_cpu(habilitar_escritura_io);
+        flujo_bytes_io.dato_lectura_cpu(dato_lectura_io);
     }
 };
 
@@ -89,51 +89,51 @@ int sc_main(int argc, char* argv[]) {
 
     sc_clock clk("clk", sc_time(10, SC_NS));
     sc_signal<bool> reset("reset");
-    CpuByteStreamHarness harness("harness");
-    harness.clk(clk);
-    harness.reset(reset);
+    ArnesCpuFlujoBytes arnes("harness");
+    arnes.clk(clk);
+    arnes.reset(reset);
 
-    bc8::isa::Assembler program;
-    assert(program.in_port(0, bc8::ByteStreamIO::PORT_RX_DATA));
-    assert(program.out_port(bc8::ByteStreamIO::PORT_TX_DATA, 0));
-    assert(program.in_port(1, bc8::ByteStreamIO::PORT_STATUS));
-    assert(program.halt());
-    assert(program.finalize());
+    bc8::isa::Ensamblador programa;
+    assert(programa.in_port(0, bc8::ByteStreamIO::PUERTO_RX_DATOS));
+    assert(programa.out_port(bc8::ByteStreamIO::PUERTO_TX_DATOS, 0));
+    assert(programa.in_port(1, bc8::ByteStreamIO::PUERTO_ESTADO));
+    assert(programa.halt());
+    assert(programa.finalizar());
 
     reset.write(true);
-    assert(harness.instruction_memory.load_program(program.image()));
+    assert(arnes.memoria_instrucciones.cargar_programa(programa.imagen()));
     sc_start(30, SC_NS);
     reset.write(false);
     sc_start(1, SC_NS);
-    assert(harness.byte_stream_io.host_push_rx(0xA6));
-    harness.byte_stream_io.host_end_input();
-    assert((harness.byte_stream_io.status() &
-            (bc8::ByteStreamIO::STATUS_RX_READY |
-             bc8::ByteStreamIO::STATUS_TX_READY)) ==
-           (bc8::ByteStreamIO::STATUS_RX_READY |
-            bc8::ByteStreamIO::STATUS_TX_READY));
+    assert(arnes.flujo_bytes_io.anfitrion_encolar_rx(0xA6));
+    arnes.flujo_bytes_io.anfitrion_fin_entrada();
+    assert((arnes.flujo_bytes_io.estado() &
+            (bc8::ByteStreamIO::ESTADO_RX_LISTO |
+             bc8::ByteStreamIO::ESTADO_TX_LISTO)) ==
+           (bc8::ByteStreamIO::ESTADO_RX_LISTO |
+            bc8::ByteStreamIO::ESTADO_TX_LISTO));
 
-    unsigned int cycles = 0;
-    while (!harness.halted.read() && cycles < 100) {
+    unsigned int ciclos = 0;
+    while (!arnes.detenida.read() && ciclos < 100) {
         sc_start(10, SC_NS);
-        ++cycles;
+        ++ciclos;
     }
-    assert(harness.halted.read());
-    assert(!harness.instruction_error.read());
-    assert(!harness.instruction_address_error.read());
-    assert(!harness.stack_error.read());
-    assert(harness.cpu.read_register(0) == 0xA6);
-    assert(harness.cpu.read_register(1) ==
-           (bc8::ByteStreamIO::STATUS_TX_READY |
-            bc8::ByteStreamIO::STATUS_RX_EOF));
-    assert(harness.cpu.read_program_counter() == 6);
+    assert(arnes.detenida.read());
+    assert(!arnes.error_instruccion.read());
+    assert(!arnes.error_direccion_instruccion.read());
+    assert(!arnes.error_pila.read());
+    assert(arnes.cpu.leer_registro(0) == 0xA6);
+    assert(arnes.cpu.leer_registro(1) ==
+           (bc8::ByteStreamIO::ESTADO_TX_LISTO |
+            bc8::ByteStreamIO::ESTADO_RX_EOF));
+    assert(arnes.cpu.leer_contador_programa() == 6);
 
-    uint8_t transmitted = 0;
-    assert(harness.byte_stream_io.host_pop_tx(transmitted));
-    assert(transmitted == 0xA6);
-    assert(!harness.byte_stream_io.host_pop_tx(transmitted));
+    uint8_t transmitido = 0;
+    assert(arnes.flujo_bytes_io.anfitrion_desencolar_tx(transmitido));
+    assert(transmitido == 0xA6);
+    assert(!arnes.flujo_bytes_io.anfitrion_desencolar_tx(transmitido));
 
     std::cout << "CPU IN/OUT ByteStreamIO integration passed in "
-              << cycles << " cycles.\n";
+              << ciclos << " cycles.\n";
     return 0;
 }

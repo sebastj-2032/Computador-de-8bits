@@ -8,7 +8,7 @@ int sc_main(int argc, char* argv[]) {
     std::cout << "[Unit Test] Verificando especificaciones de tipos base ByteCompress-8..." << std::endl;
 
     // 1. Verificacion del ancho de datos (8 bits)
-    bc8::data_t d = 0xFF;
+    bc8::dato_t d = 0xFF;
     assert(d == 255);
     d += 1;
     // En sc_uint<8>, 0xFF + 1 debe desbordar a 0x00
@@ -16,7 +16,7 @@ int sc_main(int argc, char* argv[]) {
     std::cout << "  [PASS] Ancho de datos de 8 bits y desbordamiento correcto." << std::endl;
 
     // 2. Verificacion del ancho de direccion (10 bits)
-    bc8::addr_t a = 0x3FF; // 1023
+    bc8::direccion_t a = 0x3FF; // 1023
     assert(a == 1023);
     a += 1;
     // En sc_uint<10>, 0x3FF + 1 debe desbordar a 0x000
@@ -24,9 +24,9 @@ int sc_main(int argc, char* argv[]) {
     std::cout << "  [PASS] Direccionamiento de 10 bits (0 - 1023) y desbordamiento correcto." << std::endl;
 
     // 3. Verificacion de constantes de memoria Harvard (1 KiB c/u)
-    assert(bc8::INSTR_MEM_SIZE_BYTES == 1024);
-    assert(bc8::DATA_MEM_SIZE_BYTES == 1024);
-    assert(bc8::ADDR_MASK == 0x03FF);
+    assert(bc8::TAMANO_MEM_INSTRUCCIONES_BYTES == 1024);
+    assert(bc8::TAMANO_MEM_DATOS_BYTES == 1024);
+    assert(bc8::MASCARA_DIRECCION == 0x03FF);
     std::cout << "  [PASS] Constantes de capacidad Harvard (1 KiB Instr / 1 KiB Datos)." << std::endl;
 
     // 4. Verificacion de identificadores de registros (R0-R3)

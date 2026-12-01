@@ -12,48 +12,48 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
-    std::ifstream input(argv[1], std::ios::binary);
-    if (!input) {
+    std::ifstream entrada(argv[1], std::ios::binary);
+    if (!entrada) {
         std::cerr << "Unable to open input file: " << argv[1] << '\n';
         return 1;
     }
 
-    const std::vector<char> raw((std::istreambuf_iterator<char>(input)),
+    const std::vector<char> crudo((std::istreambuf_iterator<char>(entrada)),
                                 std::istreambuf_iterator<char>());
-    if (input.bad()) {
+    if (entrada.bad()) {
         std::cerr << "Failed while reading input file: " << argv[1] << '\n';
         return 1;
     }
-    const std::vector<uint8_t> bytes(raw.begin(), raw.end());
+    const std::vector<uint8_t> bytes(crudo.begin(), crudo.end());
 
-    std::vector<uint8_t> decoded;
-    const bool decode_output = argc == 3;
-    const bc8::format::ValidationResult result =
-        bc8::format::validate_container(
-            bytes, decode_output ? &decoded : nullptr);
-    if (!result.valid) {
-        std::cerr << "Invalid BC8 at byte " << result.error_offset
-                  << ": " << result.error << '\n';
+    std::vector<uint8_t> decodificado;
+    const bool salida_decodificada = argc == 3;
+    const bc8::formato::ResultadoValidacion resultado =
+        bc8::formato::validar_contenedor(
+            bytes, salida_decodificada ? &decodificado : nullptr);
+    if (!resultado.valida) {
+        std::cerr << "Invalid BC8 at byte " << resultado.desplazamiento_error
+                  << ": " << resultado.error << '\n';
         return 1;
     }
 
-    if (decode_output) {
-        std::ofstream output(argv[2], std::ios::binary | std::ios::trunc);
-        if (!output) {
+    if (salida_decodificada) {
+        std::ofstream salida(argv[2], std::ios::binary | std::ios::trunc);
+        if (!salida) {
             std::cerr << "Unable to open output file: " << argv[2] << '\n';
             return 1;
         }
-        if (!decoded.empty()) {
-            output.write(reinterpret_cast<const char*>(decoded.data()),
-                         static_cast<std::streamsize>(decoded.size()));
+        if (!decodificado.empty()) {
+            salida.write(reinterpret_cast<const char*>(decodificado.data()),
+                         static_cast<std::streamsize>(decodificado.size()));
         }
-        if (!output) {
+        if (!salida) {
             std::cerr << "Failed while writing output file: " << argv[2] << '\n';
             return 1;
         }
     }
 
-    std::cout << "Valid BC8 v1.0: original_size=" << result.original_size
-              << " blocks=" << result.block_count << '\n';
+    std::cout << "Valid BC8 v1.0: original_size=" << resultado.tamano_original
+              << " blocks=" << resultado.cuenta_bloques << '\n';
     return 0;
 }

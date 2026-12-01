@@ -8,76 +8,76 @@
 #include "hardware/memory/data_memory.h"
 #include "hardware/memory/instruction_memory.h"
 
-SC_MODULE(CpuHarness) {
+SC_MODULE(ArnesCpu) {
     sc_in<bool> clk;
     sc_in<bool> reset;
 
-    sc_signal<bc8::addr_t> instruction_address;
-    sc_signal<bc8::data_t> instruction_data;
-    sc_signal<bool> instruction_range_error;
-    sc_signal<bc8::addr_t> data_address;
-    sc_signal<bc8::data_t> data_write_data;
-    sc_signal<bool> data_read_enable;
-    sc_signal<bool> data_write_enable;
-    sc_signal<bc8::data_t> data_read_data;
-    sc_signal<bool> data_range_error;
-    sc_signal<sc_dt::sc_uint<8>> io_port;
-    sc_signal<bc8::data_t> io_write_data;
-    sc_signal<bool> io_read_enable;
-    sc_signal<bool> io_write_enable;
-    sc_signal<bc8::data_t> io_read_data;
-    sc_signal<bool> halted;
-    sc_signal<bool> instruction_error;
-    sc_signal<bool> instruction_address_error;
-    sc_signal<bool> stack_error;
+    sc_signal<bc8::direccion_t> direccion_instruccion;
+    sc_signal<bc8::dato_t> dato_instruccion;
+    sc_signal<bool> error_rango_instruccion;
+    sc_signal<bc8::direccion_t> direccion_datos;
+    sc_signal<bc8::dato_t> dato_escritura_datos;
+    sc_signal<bool> habilitar_lectura_datos;
+    sc_signal<bool> habilitar_escritura_datos;
+    sc_signal<bc8::dato_t> dato_lectura_datos;
+    sc_signal<bool> error_rango_datos;
+    sc_signal<sc_dt::sc_uint<8>> puerto_io;
+    sc_signal<bc8::dato_t> dato_escritura_io;
+    sc_signal<bool> habilitar_lectura_io;
+    sc_signal<bool> habilitar_escritura_io;
+    sc_signal<bc8::dato_t> dato_lectura_io;
+    sc_signal<bool> detenida;
+    sc_signal<bool> error_instruccion;
+    sc_signal<bool> error_direccion_instruccion;
+    sc_signal<bool> error_pila;
 
-    bc8::InstructionMemory instruction_memory;
-    bc8::DataMemory data_memory;
+    bc8::MemoriaInstrucciones memoria_instrucciones;
+    bc8::MemoriaDatos memoria_datos;
     bc8::Cpu cpu;
 
-    CpuHarness(sc_module_name name, bool pipeline_enabled)
-        : sc_module(name),
-          instruction_memory("instruction_memory"),
-          data_memory("data_memory"),
-          cpu("cpu", pipeline_enabled) {
-        instruction_memory.addr(instruction_address);
-        instruction_memory.data_out(instruction_data);
-        instruction_memory.error_out_of_range(instruction_range_error);
+    ArnesCpu(sc_module_name nombre, bool pipeline_habilitado)
+        : sc_module(nombre),
+          memoria_instrucciones("instruction_memory"),
+          memoria_datos("data_memory"),
+          cpu("cpu", pipeline_habilitado) {
+        memoria_instrucciones.direccion(direccion_instruccion);
+        memoria_instrucciones.dato_salida(dato_instruccion);
+        memoria_instrucciones.error_fuera_rango(error_rango_instruccion);
 
-        data_memory.clk(clk);
-        data_memory.reset(reset);
-        data_memory.addr(data_address);
-        data_memory.data_in(data_write_data);
-        data_memory.write_en(data_write_enable);
-        data_memory.read_en(data_read_enable);
-        data_memory.data_out(data_read_data);
-        data_memory.error_out_of_range(data_range_error);
+        memoria_datos.clk(clk);
+        memoria_datos.reset(reset);
+        memoria_datos.direccion(direccion_datos);
+        memoria_datos.dato_entrada(dato_escritura_datos);
+        memoria_datos.habilitar_escritura(habilitar_escritura_datos);
+        memoria_datos.habilitar_lectura(habilitar_lectura_datos);
+        memoria_datos.dato_salida(dato_lectura_datos);
+        memoria_datos.error_fuera_rango(error_rango_datos);
 
         cpu.clk(clk);
         cpu.reset(reset);
-        cpu.instruction_address(instruction_address);
-        cpu.instruction_data(instruction_data);
-        cpu.data_address(data_address);
-        cpu.data_write_data(data_write_data);
-        cpu.data_read_enable(data_read_enable);
-        cpu.data_write_enable(data_write_enable);
-        cpu.data_read_data(data_read_data);
-        cpu.io_port(io_port);
-        cpu.io_write_data(io_write_data);
-        cpu.io_read_enable(io_read_enable);
-        cpu.io_write_enable(io_write_enable);
-        cpu.io_read_data(io_read_data);
-        cpu.halted(halted);
-        cpu.instruction_error(instruction_error);
-        cpu.instruction_address_error(instruction_address_error);
-        cpu.stack_error(stack_error);
+        cpu.direccion_instruccion(direccion_instruccion);
+        cpu.dato_instruccion(dato_instruccion);
+        cpu.direccion_datos(direccion_datos);
+        cpu.dato_escritura_datos(dato_escritura_datos);
+        cpu.habilitar_lectura_datos(habilitar_lectura_datos);
+        cpu.habilitar_escritura_datos(habilitar_escritura_datos);
+        cpu.dato_lectura_datos(dato_lectura_datos);
+        cpu.puerto_io(puerto_io);
+        cpu.dato_escritura_io(dato_escritura_io);
+        cpu.habilitar_lectura_io(habilitar_lectura_io);
+        cpu.habilitar_escritura_io(habilitar_escritura_io);
+        cpu.dato_lectura_io(dato_lectura_io);
+        cpu.detenida(detenida);
+        cpu.error_instruccion(error_instruccion);
+        cpu.error_direccion_instruccion(error_direccion_instruccion);
+        cpu.error_pila(error_pila);
 
-        io_read_data.write(0);
+        dato_lectura_io.write(0);
     }
 
-    bool load(const std::vector<uint8_t>& image) {
-        instruction_memory.clear();
-        return instruction_memory.load_program(image);
+    bool carga(const std::vector<uint8_t>& imagen) {
+        memoria_instrucciones.clear();
+        return memoria_instrucciones.cargar_programa(imagen);
     }
 };
 
@@ -87,106 +87,106 @@ int sc_main(int argc, char* argv[]) {
 
     sc_clock clk("clk", sc_time(10, SC_NS));
     sc_signal<bool> reset("reset");
-    CpuHarness pipelined("pipelined", true);
-    CpuHarness sequential("sequential", false);
-    pipelined.clk(clk);
-    sequential.clk(clk);
-    pipelined.reset(reset);
-    sequential.reset(reset);
+    ArnesCpu con_pipeline("pipelined", true);
+    ArnesCpu secuencial("sequential", false);
+    con_pipeline.clk(clk);
+    secuencial.clk(clk);
+    con_pipeline.reset(reset);
+    secuencial.reset(reset);
 
-    bc8::isa::Assembler assembler;
-    assert(assembler.ldi(0, 5));
-    assert(assembler.ldi(1, 7));
-    assert(assembler.alu(bc8::isa::AluOp8::ADD, 0, 1));
-    assert(assembler.alu(bc8::isa::AluOp8::ADD, 0, 0));
-    assert(assembler.ldi10(0, 0x300));
-    assert(assembler.store_ind(0, 0));
-    assert(assembler.load_ind(2, 0));
-    assert(assembler.alu(bc8::isa::AluOp8::CMP, 2, 0));
-    assert(assembler.jz_label("equal"));
-    assert(assembler.ldi(3, 0xEE));
-    assert(assembler.label("equal"));
-    assert(assembler.alu(bc8::isa::AluOp8::SUB, 2, 1));
-    assert(assembler.store_dir(2, 0x301));
-    assert(assembler.halt());
-    assert(assembler.finalize());
+    bc8::isa::Ensamblador ensamblador;
+    assert(ensamblador.ldi(0, 5));
+    assert(ensamblador.ldi(1, 7));
+    assert(ensamblador.operacion_alu(bc8::isa::OperacionAlu8::ADD, 0, 1));
+    assert(ensamblador.operacion_alu(bc8::isa::OperacionAlu8::ADD, 0, 0));
+    assert(ensamblador.ldi10(0, 0x300));
+    assert(ensamblador.store_ind(0, 0));
+    assert(ensamblador.load_ind(2, 0));
+    assert(ensamblador.operacion_alu(bc8::isa::OperacionAlu8::CMP, 2, 0));
+    assert(ensamblador.jz_etiqueta("equal"));
+    assert(ensamblador.ldi(3, 0xEE));
+    assert(ensamblador.etiqueta("equal"));
+    assert(ensamblador.operacion_alu(bc8::isa::OperacionAlu8::SUB, 2, 1));
+    assert(ensamblador.store_dir(2, 0x301));
+    assert(ensamblador.halt());
+    assert(ensamblador.finalizar());
 
     reset.write(true);
     sc_start(20, SC_NS);
-    assert(pipelined.load(assembler.image()));
-    assert(sequential.load(assembler.image()));
+    assert(con_pipeline.carga(ensamblador.imagen()));
+    assert(secuencial.carga(ensamblador.imagen()));
     sc_start(1, SC_NS);
     reset.write(false);
 
-    unsigned int elapsed_cycles = 0;
-    unsigned int pipelined_cycles = 0;
-    unsigned int sequential_cycles = 0;
-    while ((!pipelined.halted.read() || !sequential.halted.read()) &&
-           elapsed_cycles < 300) {
+    unsigned int ciclos_transcurridos = 0;
+    unsigned int ciclos_pipeline = 0;
+    unsigned int ciclos_secuenciales = 0;
+    while ((!con_pipeline.detenida.read() || !secuencial.detenida.read()) &&
+           ciclos_transcurridos < 300) {
         sc_start(10, SC_NS);
-        ++elapsed_cycles;
-        if (pipelined.halted.read() && pipelined_cycles == 0) {
-            pipelined_cycles = elapsed_cycles;
+        ++ciclos_transcurridos;
+        if (con_pipeline.detenida.read() && ciclos_pipeline == 0) {
+            ciclos_pipeline = ciclos_transcurridos;
         }
-        if (sequential.halted.read() && sequential_cycles == 0) {
-            sequential_cycles = elapsed_cycles;
+        if (secuencial.detenida.read() && ciclos_secuenciales == 0) {
+            ciclos_secuenciales = ciclos_transcurridos;
         }
     }
 
-    assert(pipelined.halted.read());
-    assert(sequential.halted.read());
-    assert(!pipelined.instruction_error.read());
-    assert(!sequential.instruction_error.read());
-    assert(!pipelined.instruction_address_error.read());
-    assert(!sequential.instruction_address_error.read());
-    assert(!pipelined.stack_error.read());
-    assert(!sequential.stack_error.read());
+    assert(con_pipeline.detenida.read());
+    assert(secuencial.detenida.read());
+    assert(!con_pipeline.error_instruccion.read());
+    assert(!secuencial.error_instruccion.read());
+    assert(!con_pipeline.error_direccion_instruccion.read());
+    assert(!secuencial.error_direccion_instruccion.read());
+    assert(!con_pipeline.error_pila.read());
+    assert(!secuencial.error_pila.read());
 
-    for (uint8_t index = 0; index < 4; ++index) {
-        assert(pipelined.cpu.read_register(index) ==
-               sequential.cpu.read_register(index));
+    for (uint8_t indice = 0; indice < 4; ++indice) {
+        assert(con_pipeline.cpu.leer_registro(indice) ==
+               secuencial.cpu.leer_registro(indice));
     }
-    for (uint8_t index = 0; index < 2; ++index) {
-        assert(pipelined.cpu.read_address_register(index) ==
-               sequential.cpu.read_address_register(index));
+    for (uint8_t indice = 0; indice < 2; ++indice) {
+        assert(con_pipeline.cpu.leer_registro_direccion(indice) ==
+               secuencial.cpu.leer_registro_direccion(indice));
     }
-    assert(pipelined.cpu.read_stack_pointer() ==
-           sequential.cpu.read_stack_pointer());
-    assert(pipelined.cpu.read_program_counter() ==
-           sequential.cpu.read_program_counter());
-    assert(pipelined.cpu.read_program_counter() == 25);
-    assert(pipelined.cpu.read_register(0) == 24);
-    assert(pipelined.cpu.read_register(2) == 17);
-    assert(pipelined.cpu.read_register(3) == 0);
-    assert(pipelined.cpu.read_address_register(0) == 0x300);
+    assert(con_pipeline.cpu.leer_puntero_pila() ==
+           secuencial.cpu.leer_puntero_pila());
+    assert(con_pipeline.cpu.leer_contador_programa() ==
+           secuencial.cpu.leer_contador_programa());
+    assert(con_pipeline.cpu.leer_contador_programa() == 25);
+    assert(con_pipeline.cpu.leer_registro(0) == 24);
+    assert(con_pipeline.cpu.leer_registro(2) == 17);
+    assert(con_pipeline.cpu.leer_registro(3) == 0);
+    assert(con_pipeline.cpu.leer_registro_direccion(0) == 0x300);
 
-    const bc8::Flags pipelined_flags = pipelined.cpu.read_status_flags();
-    const bc8::Flags sequential_flags = sequential.cpu.read_status_flags();
-    assert(pipelined_flags.zero == sequential_flags.zero);
-    assert(pipelined_flags.carry == sequential_flags.carry);
-    assert(pipelined_flags.negative == sequential_flags.negative);
-    assert(pipelined_flags.overflow == sequential_flags.overflow);
+    const bc8::Banderas banderas_pipeline = con_pipeline.cpu.leer_banderas_estado();
+    const bc8::Banderas banderas_secuenciales = secuencial.cpu.leer_banderas_estado();
+    assert(banderas_pipeline.cero == banderas_secuenciales.cero);
+    assert(banderas_pipeline.acarreo == banderas_secuenciales.acarreo);
+    assert(banderas_pipeline.negativo == banderas_secuenciales.negativo);
+    assert(banderas_pipeline.desbordamiento == banderas_secuenciales.desbordamiento);
 
-    bool pipeline_read_ok = false;
-    bool sequential_read_ok = false;
-    const uint8_t pipeline_value =
-        pipelined.data_memory.read_byte(0x301, pipeline_read_ok);
-    const uint8_t sequential_value =
-        sequential.data_memory.read_byte(0x301, sequential_read_ok);
-    assert(pipeline_read_ok && sequential_read_ok);
-    assert(pipeline_value == 17);
-    assert(pipeline_value == sequential_value);
-    const uint8_t pipeline_stored_input =
-        pipelined.data_memory.read_byte(0x300, pipeline_read_ok);
-    const uint8_t sequential_stored_input =
-        sequential.data_memory.read_byte(0x300, sequential_read_ok);
-    assert(pipeline_read_ok && sequential_read_ok);
-    assert(pipeline_stored_input == 24);
-    assert(pipeline_stored_input == sequential_stored_input);
-    assert(pipelined_cycles < sequential_cycles);
+    bool lectura_pipeline_correcta = false;
+    bool lectura_secuencial_correcta = false;
+    const uint8_t valor_pipeline =
+        con_pipeline.memoria_datos.leer_byte(0x301, lectura_pipeline_correcta);
+    const uint8_t valor_secuencial =
+        secuencial.memoria_datos.leer_byte(0x301, lectura_secuencial_correcta);
+    assert(lectura_pipeline_correcta && lectura_secuencial_correcta);
+    assert(valor_pipeline == 17);
+    assert(valor_pipeline == valor_secuencial);
+    const uint8_t entrada_almacenada_pipeline =
+        con_pipeline.memoria_datos.leer_byte(0x300, lectura_pipeline_correcta);
+    const uint8_t entrada_almacenada_secuencial =
+        secuencial.memoria_datos.leer_byte(0x300, lectura_secuencial_correcta);
+    assert(lectura_pipeline_correcta && lectura_secuencial_correcta);
+    assert(entrada_almacenada_pipeline == 24);
+    assert(entrada_almacenada_pipeline == entrada_almacenada_secuencial);
+    assert(ciclos_pipeline < ciclos_secuenciales);
 
     std::cout << "CPU pipeline equivalence passed: pipelined="
-              << pipelined_cycles << " cycles, sequential="
-              << sequential_cycles << " cycles.\n";
+              << ciclos_pipeline << " cycles, sequential="
+              << ciclos_secuenciales << " cycles.\n";
     return 0;
 }
