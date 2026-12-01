@@ -1,0 +1,35 @@
+# Build directories
+build/
+build-*/
+bin/
+out/
+
+# Object files & executables
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+
+# CMake files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.ninja
+.ninja_*
+Testing/
+CTestTestfile.cmake
+
+# SystemC trace files
+*.vcd
+*.wlf
+
+# IDE and OS files
+.vscode/
+.idea/
+.vs/
+Thumbs.db
+[Dd]esktop.ini
