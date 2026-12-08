@@ -36,7 +36,7 @@ Para compilar y ejecutar ByteCompress-8 se requiere:
 ### Opción A: Automatizada mediante Scripts de PowerShell (Recomendada)
 
 #### 1. Ejecución de toda la suite de pruebas CTest:
-Abre PowerShell en la raíz del proyecto (`c:\Users\herna\c++ projects\Arquitectura\Computador Inicial`) y ejecuta:
+Abre PowerShell en la raíz del proyecto (`c:\Users\herna\c++ projects\Arquitectura\Computador_Rafael_Mejorado\Computador_Rafael_Mejorado`) y ejecuta:
 ```powershell
 .\run_tests.ps1
 ```
@@ -52,7 +52,7 @@ Abre PowerShell en la raíz del proyecto (`c:\Users\herna\c++ projects\Arquitect
 .\run_sim.ps1
 ```
 *Comportamiento del script:*
-- Compila `bytecompress8_sim` y lo ejecuta mostrando en pantalla la inicialización del hardware, estado de registros y acceso a memoria.
+- Compila `simulacion_bc8` y lo ejecuta mostrando en pantalla la inicialización del hardware, estado de registros y acceso a memoria.
 
 ---
 
@@ -67,13 +67,13 @@ incluye ejemplos completos de cada comando en PowerShell y Bash, además de
 las diferencias de rutas y solución de “comando no reconocido”.
 
 No escribas simplemente `bc8`: el ejecutable no se instala globalmente ni se
-agrega al `PATH`. `bc8_run` es el target de compilación de CMake; el archivo
-ejecutable generado se llama `bc8`. Desde la raíz del proyecto se ejecuta con
+agrega al `PATH`. El target de compilación de CMake y el archivo ejecutable
+generado se llaman `bc8`. Desde la raíz del proyecto se ejecuta con
 `./build-linux/bc8`, o desde `build-linux` con `./bc8`.
 
 ```bash
 # 1. Navegar a la carpeta del proyecto en WSL
-cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador Inicial"
+cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador_Rafael_Mejorado/Computador_Rafael_Mejorado"
 pwd
 
 # 2. Crear el directorio de build si todavía no existe
@@ -90,13 +90,13 @@ make -j$(nproc)
 ctest --output-on-failure
 
 # 6. (Opcional) Ejecutar una prueba individual
-./tests/test_adder8
-./tests/test_alu8
-./tests/test_register_bank
-./tests/test_memories
+./tests/prueba_sumador_8bits
+./tests/prueba_alu
+./tests/prueba_banco_registros
+./tests/prueba_memorias
 
 # 7. (Opcional) Ejecutar el simulador
-./bytecompress8_sim
+./simulacion_bc8
 
 # 8. (Opcional) Consultar la CLI
 ./bc8 --help

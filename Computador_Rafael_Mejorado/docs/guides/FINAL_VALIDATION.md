@@ -10,17 +10,17 @@
 ## Alcance e integración
 
 La demostración usa una sola `bc8::Cpu`, sus memorias Harvard de 1 KiB, el
-pipeline F/D–EX y `ByteStreamIO`. `bc8_run` ensambla/carga el firmware en
-InstructionMemory, alimenta RX con backpressure, drena TX durante la
-simulación y guarda el resultado solo después de una terminación exitosa.
+pipeline F/D–EX y `ByteStreamIO`. El ejecutable `bc8` ensambla/carga el
+firmware en InstructionMemory, alimenta RX con backpressure, drena TX durante
+la simulación y guarda el resultado solo después de una terminación exitosa.
 
 La compresión y descompresión se realizan mediante instrucciones de la ISA
 v2.1 ejecutadas por la CPU. El anfitrión abre y lee archivos, encuadra los
 bloques de entrada requeridos por el protocolo, transfiere bytes y escribe los
-resultados. No calcula RLE ni selecciona los modos RAW/RLE. `bc8_run` usa el
+resultados. No calcula RLE ni selecciona los modos RAW/RLE. `bc8` usa el
 validador anfitrión únicamente para comprobar la estructura del contenedor
-generado; el decodificador opcional de referencia de `bc8_validate` no se usa
-en la demostración CPU.
+generado; la validación estructural se expone también como
+`bc8 validate <archivo.bc8>`.
 
 ## Demostración reproducible
 
@@ -29,7 +29,7 @@ proyecto:
 
 ```bash
 cmake -S . -B build-linux
-cmake --build build-linux --target bc8_run
+cmake --build build-linux --target bc8
 ./build-linux/bc8 --help
 ./build-linux/bc8 compress --input entrada.bin --output salida.bc8 \
   --trace build-linux/compress.vcd
@@ -62,7 +62,7 @@ Para validar la estructura aparte, sin ejecutar descompresión en CPU:
 
 ## Resultados medidos
 
-Ejecuciones reales de `bc8_run` en WSL 2 con SystemC 3.0.2. La comparación
+Ejecuciones reales de `bc8` en WSL 2 con SystemC 3.0.2. La comparación
 byte por byte con `cmp` pasó en cada caso. El tiempo simulado usa el reloj
 configurado de 10 ns; el tiempo de pared de simulación depende del host y no se
 usa como métrica arquitectónica.
@@ -89,7 +89,7 @@ estimación del comportamiento.
 Además, `DecompressorFirmwareTest` ejecuta en CPU un contenedor multi-bloque
 RAW/RLE de 260 bytes y verifica la salida byte por byte; cubre archivo vacío,
 cabecera/payload truncados, metadatos inválidos, RUN menor que tres,
-sobreproducción de token y bytes sobrantes. La ejecución de `bc8_run` rechazó
+sobreproducción de token y bytes sobrantes. La ejecución de `bc8` rechazó
 igualmente un `.bc8` truncado y no publicó un archivo de salida.
 `CompressorFirmwareTest` cubre RAW/RLE, RUN de 3 y 128 bytes, bloques
 múltiples y tramas cuyo total declarado es demasiado corto o largo.

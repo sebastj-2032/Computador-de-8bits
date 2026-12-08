@@ -2,7 +2,7 @@
 .SYNOPSIS
     Script de ejecucion de la simulacion de ByteCompress-8.
 .DESCRIPTION
-    Intenta ejecutar la simulacion nativa de Windows (build/bytecompress8_sim.exe).
+    Intenta ejecutar la simulacion nativa de Windows (build/simulacion_bc8.exe).
     Si Windows Smart App Control bloquea la ejecucion, recurre automaticamente
     a la ejecucion verificada en WSL 2.
 #>
@@ -14,10 +14,10 @@ param(
 Write-Host "=== ByteCompress-8: Ejecucion de Simulacion ===" -ForegroundColor Cyan
 
 if (-not $Wsl) {
-    if (Test-Path "build\bytecompress8_sim.exe") {
+    if (Test-Path "build\simulacion_bc8.exe") {
         Write-Host "Intentando ejecucion nativa en Windows..." -ForegroundColor Yellow
         try {
-            & "build\bytecompress8_sim.exe"
+            & "build\simulacion_bc8.exe"
             exit $LASTEXITCODE
         } catch {
             Write-Warning "La ejecucion nativa fue bloqueada por la directiva de Control de Aplicaciones de Windows."
@@ -29,7 +29,7 @@ if (-not $Wsl) {
         cmake -B build -G "Ninja"
         cmake --build build
         try {
-            & "build\bytecompress8_sim.exe"
+            & "build\simulacion_bc8.exe"
             exit $LASTEXITCODE
         } catch {
             Write-Warning "Ejecucion nativa bloqueada por Smart App Control."
@@ -40,6 +40,9 @@ if (-not $Wsl) {
 
 if ($Wsl) {
     Write-Host "Ejecutando simulacion en WSL 2..." -ForegroundColor Green
-    wsl -e bash -c "cd '/mnt/c/Users/herna/c++ projects/Arquitectura/Computador Inicial' && cmake -B build-linux && cmake --build build-linux && ./build-linux/bytecompress8_sim"
+    Push-Location $PSScriptRoot
+    $rutaWsl = (wsl -e wslpath -a "$PWD").Trim()
+    Pop-Location
+    wsl -e bash -c "cd '$rutaWsl' && cmake -S . -B build-linux && cmake --build build-linux && ./build-linux/simulacion_bc8"
     exit $LASTEXITCODE
 }

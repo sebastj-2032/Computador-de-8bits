@@ -34,9 +34,9 @@ Este documento registra formalmente el estado, la justificación y las limitacio
 - **Estado**: Aprobado (Fase 2).
 - **Contexto**: El programa académico requiere estudiar circuitos combinacionales elementales (sumador completo de 1 bit), su interconexión estructural en cascada de acarreo (Ripple-Carry) y su integración en la unidad funcional de la CPU.
 - **Decisión**:
-  1. Se implementó `FullAdder` (`hardware/cpu/full_adder.h`) como celda combinacional fundamental de 1 bit con compuertas booleanas básicas.
-  2. Se implementó `RippleCarryAdder8` (`hardware/cpu/ripple_carry_adder8.h`) como modelo estructural que instancia 8 celdas `FullAdder` interconectadas por señales internas `sc_signal<bool>`.
-  3. Se implementó `Adder8` (`hardware/cpu/adder8.h`) como módulo funcional de alto rendimiento y evaluación inmediata para la ALU.
+  1. Se implementó `FullAdder` (`hardware/alu/sumador_completo.h`) como celda combinacional fundamental de 1 bit con compuertas booleanas básicas.
+  2. Se implementó `RippleCarryAdder8` (`hardware/alu/sumador_acarreo.h`) como modelo estructural que instancia 8 celdas `FullAdder` interconectadas por señales internas `sc_signal<bool>`.
+  3. Se implementó `Adder8` (`hardware/alu/sumador_8bits.h`) como módulo funcional de alto rendimiento y evaluación inmediata para la ALU.
 - **Justificación**: Proporciona el máximo rigor pedagógico sin sacrificar rendimiento en simulación ni pruebas masivas.
 
 ### ADR-008: Manejo Integrado de Suma/Resta en Complemento a Dos y Banderas Z, C, N, V
@@ -56,7 +56,7 @@ Este documento registra formalmente el estado, la justificación y las limitacio
   - Banderas: `Z, C, N` (y `V`).
   - Desacoplamiento de procesos SystemC: `sync_update` maneja escrituras síncronas y salidas de estado sin compartir puertos con `comb_read`, evitando colisiones de *multiple drivers* (E115).
 - **Justificación**: Garantiza que registros de 8 y 10 bits no sean intercambiables por error en el hardware simulado.
-- **Enmienda (ADR-012 / D-8, 16-nov-2026)**: el valor original era `0x1FF`. Se cambia a **`0x200`** para que la pila descendente llena con pre-decremento use los 128 bytes (`0x180–0x1FF`) y `SP=0x200` sea el centinela inequívoco de pila vacía. La sincronización de `hardware/common/types.h`, el reset de `RegisterBank` y su prueba se completó durante la Fase 6.
+- **Enmienda (ADR-012 / D-8, 16-nov-2026)**: el valor original era `0x1FF`. Se cambia a **`0x200`** para que la pila descendente llena con pre-decremento use los 128 bytes (`0x180–0x1FF`) y `SP=0x200` sea el centinela inequívoco de pila vacía. La sincronización de `hardware/comun/tipos.h`, el reset de `RegisterBank` y su prueba se completó durante la Fase 6.
 
 ### ADR-010: Memorias Harvard Independientes con Segmentación y Eventos de Notificación
 - **Estado**: Aprobado (Fase 3).
@@ -77,9 +77,9 @@ Este documento registra formalmente el estado, la justificación y las limitacio
 - **Estado**: Aprobado (Fase 4).
 - **Contexto**: La CPU requiere una unidad aritmético-lógica de 8 bits que ejecute las operaciones aritméticas, lógicas y de comparación de la fase, reutilizando la aritmética ya validada y definiendo una semántica de banderas única para todo el procesador.
 - **Decisión**:
-  - Implementar `bc8::Alu8` en `hardware/cpu/alu8.h` como módulo combinacional puro.
+  - Implementar `bc8::Alu8` en `hardware/alu/alu.h` como módulo combinacional puro.
   - Interfaz: entradas `operand_a`, `operand_b` (`data_t`, 8 bits) y `alu_op` (`alu_op_t`, 4 bits); salidas `result` (`data_t`) y `flag_z`, `flag_c`, `flag_n` (`bool`).
-  - Definir `alu_op_t` y el enum `AluOp` en `hardware/common/types.h`, con los códigos `0x0` a `0x8` para ADD, SUB, INC, DEC, AND, OR, XOR, NOT y CMP. Los códigos `0x9` a `0xF` quedan reservados y producen un NOP determinista (`result = 0x00`, `Z=1`, `C=0`, `N=0`).
+  - Definir `alu_op_t` y el enum `AluOp` en `hardware/comun/tipos.h`, con los códigos `0x0` a `0x8` para ADD, SUB, INC, DEC, AND, OR, XOR, NOT y CMP. Los códigos `0x9` a `0xF` quedan reservados y producen un NOP determinista (`result = 0x00`, `Z=1`, `C=0`, `N=0`).
   - Reutilizar `Adder8::evaluate_logic` para ADD, SUB, INC, DEC y CMP, evitando duplicar la aritmética de complemento a dos ya validada con 262,144 vectores.
   - Convención de Carry/Borrow, única para todo el procesador:
     - `ADD` e `INC`: `C=1` si hay acarreo sin signo fuera del bit 7 (`ADD`: $A+B>255$; `INC`: $A=255$).
@@ -92,7 +92,7 @@ Este documento registra formalmente el estado, la justificación y las limitacio
   - No se implementa `V` en esta fase. El desbordamiento con signo no se expone; por tanto, el ordenamiento con signo no puede resolverse solo con `Z`, `C` y `N`. `CMP` queda definido para comparaciones sin signo: $A<B \Leftrightarrow C=1$; $A=B \Leftrightarrow Z=1$; $A>B \Leftrightarrow C=0 \land Z=0$.
   - No se implementan `ADC`, `SBC`, `SHL` ni `SHR` en la Fase 4. El selector de 4 bits deja espacio para incorporarlas cuando la ISA y la CPU las requieran.
   - Implementar un único `SC_METHOD(compute)`, sensible a las tres entradas, asignando todas las salidas en cada ejecución para evitar latches y colisiones de drivers.
-- **Verificación**: `Alu8Test` (`tests/unit/test_alu8.cpp`) con **395,776 vectores** contra un modelo de referencia C++ independiente, más **32 casos dirigidos** a través de los puertos SystemC reales.
+- **Verificación**: `Alu8Test` (`tests/unit/prueba_alu.cpp`) con **395,776 vectores** contra un modelo de referencia C++ independiente, más **32 casos dirigidos** a través de los puertos SystemC reales.
 - **Justificación**: Reutiliza el sumador validado, fija una semántica de banderas coherente y documentada, y mantiene la ALU como un bloque independiente y verificable listo para integrarse en la Fase 5.
 
 ---

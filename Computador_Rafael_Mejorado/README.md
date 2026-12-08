@@ -2,7 +2,7 @@
 
 ByteCompress-8 es un computador virtual de 8 bits modelado a nivel de ciclo en **SystemC** y C++, diseñado específicamente para la compresión y descompresión de archivos en formato binario **`.bc8`**.
 
-La CPU con pipeline de dos etapas, la ISA de longitud variable, el periférico `ByteStreamIO` y los firmware de compresión/descompresión están implementados. La CLI `bc8` (target CMake `bc8_run`) carga y ejecuta esos programas en la CPU SystemC; el anfitrión gestiona archivos y transporte. El índice de documentación está en [docs/README.md](./docs/README.md); el estado verificado está en [IMPLEMENTATION_STATUS.md](./docs/status/IMPLEMENTATION_STATUS.md) y los resultados detallados en [FINAL_VALIDATION.md](./docs/guides/FINAL_VALIDATION.md).
+La CPU con pipeline de dos etapas, la ISA de longitud variable, el periférico `ByteStreamIO` y los firmware de compresión/descompresión están implementados. La CLI `bc8` carga y ejecuta esos programas en la CPU SystemC; el anfitrión gestiona archivos y transporte. El índice de documentación está en [docs/README.md](./docs/README.md); el estado verificado está en [IMPLEMENTATION_STATUS.md](./docs/status/IMPLEMENTATION_STATUS.md) y los resultados detallados en [FINAL_VALIDATION.md](./docs/guides/FINAL_VALIDATION.md).
 
 ---
 
@@ -15,24 +15,26 @@ La CPU con pipeline de dos etapas, la ISA de longitud variable, el periférico `
 │   └── FindSystemC.cmake      # Modulo local de localizacion robusta de SystemC
 ├── docs/                      # Documentacion, auditorias y referencias
 │   ├── README.md              # Índice y clasificación por vigencia
-│   ├── audits/                # AUDIT_01 a AUDIT_04
+│   ├── audits/                # Auditorías 1 a 7
 │   ├── guides/                # Compilación, pruebas y validación final
 │   ├── status/                # Estado actual verificado
 │   ├── reference/             # Estructura actual del proyecto
 │   ├── development/           # Incorporación y flujo de trabajo
 │   └── history/               # Informes de fases y estados anteriores
 ├── hardware/                  # Componentes y modelos de hardware en SystemC
-│   ├── common/                # Tipos de datos (8 bits), buses (10 bits), constantes
-│   │   └── types.h
-│   ├── cpu/                   # CPU y unidades funcionales (ALU, registros)
-│   ├── memory/                # Memorias Harvard (1 KiB Instr / 1 KiB Datos)
-│   └── peripherals/           # Periferico ByteStreamIO y E/S aislada
+│   ├── computador.h           # Módulo superior: CPU, memorias y E/S
+│   ├── comun/                 # Tipos base y mapa de memoria de datos
+│   ├── isa/                   # Repertorio ISA, decodificador y ensamblador
+│   ├── alu/                   # Sumadores y ALU de 8 bits
+│   ├── registros/             # Banco de registros y banderas
+│   ├── cpu/                   # CPU, pipeline y estados de control
+│   ├── memoria/               # Memorias Harvard (1 KiB Instr / 1 KiB Datos)
+│   └── perifericos/           # Periférico ByteStreamIO y E/S aislada
 ├── sim/                       # Punto de entrada y arnes de simulacion
-│   ├── minimal_smoke_module.h # Modulo de prueba de infraestructura SystemC
-│   └── sim_main.cpp           # sc_main y generacion de reloj/reset
+│   └── simulacion.cpp         # sc_main sobre el módulo Computador
 ├── software/                  # Programas a ser ejecutados por la CPU
 │   ├── firmware/              # Generadores de imágenes ISA compresora y descompresora
-│   └── host/                  # Validador estructural BC8 para verificación
+│   └── anfitrion/             # Validador estructural BC8 para verificación
 ├── tests/                     # Suite de pruebas automatizadas (CTest)
 │   ├── CMakeLists.txt
 │   ├── unit/                  # Pruebas unitarias de tipos y constantes
@@ -78,14 +80,13 @@ Para lanzar la simulación principal:
 Ubuntu; o desde PowerShell escribe `wsl.exe` para entrar). En esa terminal,
 ve a la carpeta del proyecto y compila:
 ```bash
-cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador Inicial"
+cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador_Rafael_Mejorado/Computador_Rafael_Mejorado"
 cmake -S . -B build-linux
-cmake --build build-linux --target bc8_run
+cmake --build build-linux --target bc8
 ```
 
 El ejecutable está dentro del directorio de compilación; no se instala como
-comando global. Desde la raíz del proyecto se invoca como `./build-linux/bc8`
-(no como `bc8` ni como `bc8_run`):
+comando global. Desde la raíz del proyecto se invoca como `./build-linux/bc8`:
 ```bash
 ./build-linux/bc8 --help
 ./build-linux/bc8 compress --input "entrada con espacios.bin" \
@@ -95,7 +96,7 @@ comando global. Desde la raíz del proyecto se invoca como `./build-linux/bc8`
   --output reconstruido.bin --trace build-linux/decompress.vcd
 cmp "entrada con espacios.bin" reconstruido.bin
 ```
-El target CMake se llama `bc8_run`, pero el archivo generado se llama `bc8`.
+El target CMake y el archivo generado se llaman `bc8`.
 No ejecutes estos comandos Linux en PowerShell; el ejecutable Windows
 `build\bc8.exe` puede ser bloqueado por Smart App Control.
 

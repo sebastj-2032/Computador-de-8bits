@@ -2,7 +2,7 @@
 
 **Estado**: implementado y validado en WSL 2 Ubuntu.
 **Modulo**: `hardware/cpu/cpu.h` (`bc8::Cpu`).
-**Pruebas**: `tests/unit/test_cpu.cpp` y `tests/unit/test_cpu_pipeline.cpp`.
+**Pruebas**: `tests/unit/prueba_cpu.cpp` y `tests/unit/prueba_cpu_pipeline.cpp`.
 **CPU multiciclo previa (histórica)**: [`history/CPU_PHASE6.md`](history/CPU_PHASE6.md).
 
 ## Organizacion

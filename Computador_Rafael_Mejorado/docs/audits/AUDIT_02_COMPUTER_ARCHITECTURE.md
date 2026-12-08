@@ -71,8 +71,8 @@ flowchart LR
 
 Referencias: [`cpu.h`](../../hardware/cpu/cpu.h), funciones `tick`,
 `drive_outputs`, `progress_fetch_stage`, `queue_fetch_entry` e
-`issue_fetch_entry`; [`decoder.h`](../../hardware/cpu/decoder.h), funciones
-`instruction_length` y `decode`; [`instruction_memory.h`](../../hardware/memory/instruction_memory.h),
+`issue_fetch_entry`; [`decoder.h`](../../hardware/isa/decodificador.h), funciones
+`instruction_length` y `decode`; [`instruction_memory.h`](../../hardware/memoria/memoria_instrucciones.h),
 función `read_process`.
 
 ### 2.2 Ejecución y commit
@@ -90,8 +90,8 @@ función `read_process`.
 
 Referencias: [`cpu.h`](../../hardware/cpu/cpu.h), `bind_registers`,
 `bind_alu`, `drive_execute`, `advance_execute_stage` y `drive_outputs`;
-[`register_bank.h`](../../hardware/cpu/register_bank.h),
-`comb_read`/`sync_update`; [`alu8.h`](../../hardware/cpu/alu8.h),
+[`register_bank.h`](../../hardware/registros/banco_registros.h),
+`comb_read`/`sync_update`; [`alu8.h`](../../hardware/alu/alu.h),
 `compute`/`evaluate_logic`.
 
 ### 2.3 Saltos, llamadas y errores
@@ -111,7 +111,7 @@ Referencias: [`cpu.h`](../../hardware/cpu/cpu.h), `bind_registers`,
   destino o fetch fuera de rango produce `instruction_address_error`. La CPU
   entra en HALT y descarta el paquete prefetched.
 
-La prueba [`test_cpu.cpp`](../../tests/unit/test_cpu.cpp) ejecuta saltos
+La prueba [`prueba_cpu.cpp`](../../tests/unit/prueba_cpu.cpp) ejecuta saltos
 tomados/no tomados, `JMP`, `CALL`/`RET`, PUSH/POP y retorno little-endian;
 también verifica instrucciones inválidas, fetch fuera de rango, underflow y
 overflow de pila, PC y SP sin efectos parciales.
@@ -130,7 +130,7 @@ overflow de pila, PC y SP sin efectos parciales.
 | Unidad de control | No es un módulo SystemC independiente; la decodificación, FSM y control de writeback están dentro de `Cpu`. | `CpuTest`, pipeline, pruebas de errores |
 | `ByteStreamIO` | Conectado a señales de puertos `io_port`, datos y enables de CPU. | `ByteStreamIOCpuIntegrationTest` |
 
-El arnés de [`sim_main.cpp`](../../sim/sim_main.cpp) instancia y conecta
+El arnés de [`simulacion.cpp`](../../sim/simulacion.cpp) instancia y conecta
 memorias, CPU y periférico. Los arneses de pruebas repiten las conexiones con
 programas y aserciones propias.
 
@@ -206,10 +206,10 @@ Comando:
 
 ```bash
 cd build-audit-01
-./tests/test_cpu_pipeline
-./tests/test_cpu
-./tests/test_byte_stream_cpu
-./tests/test_cpu_inc_ar
+./tests/prueba_cpu_pipeline
+./tests/prueba_cpu
+./tests/prueba_flujo_bytes_cpu
+./tests/prueba_cpu_inc_ar
 ```
 
 Resultados observados:

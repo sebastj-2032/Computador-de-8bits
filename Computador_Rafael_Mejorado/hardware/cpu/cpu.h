@@ -4,40 +4,13 @@
 #include <array>
 #include <cstdint>
 #include <systemc.h>
-#include "hardware/common/types.h"
-#include "hardware/cpu/alu8.h"
-#include "hardware/cpu/decoder.h"
-#include "hardware/cpu/register_bank.h"
+#include "hardware/comun/tipos.h"
+#include "hardware/alu/alu.h"
+#include "hardware/cpu/estados.h"
+#include "hardware/isa/decodificador.h"
+#include "hardware/registros/banco_registros.h"
 
 namespace bc8 {
-
-enum class EstadoCpu : uint8_t {
-    INACTIVA = 0,
-    EJECUTAR,
-    LEER_MEMORIA,
-    CONFIRMAR_MEMORIA,
-    ESCRIBIR_MEMORIA,
-    ESCRIBIR_PILA,
-    LEER_PILA,
-    CONFIRMAR_PILA,
-    LLAMADA_ALTA,
-    LLAMADA_BAJA,
-    CONFIRMAR_LLAMADA,
-    RETORNO_BAJO,
-    RETORNO_ALTO,
-    CONFIRMAR_RETORNO,
-    LEER_IO,
-    CONFIRMAR_LEER_IO,
-    ESCRIBIR_IO,
-    DETENIDA
-};
-
-enum class EstadoBusqueda : uint8_t {
-    ESPERAR_RANURA = 0,
-    BUSCAR_PRIMERO,
-    BUSCAR_SEGUNDO,
-    BUSCAR_TERCERO
-};
 
 SC_MODULE(Cpu) {
     sc_in<bool> clk;
@@ -63,21 +36,6 @@ SC_MODULE(Cpu) {
     sc_out<bool> error_direccion_instruccion;
     sc_out<bool> error_pila;
 
-    // Puertos opcionales para integracion binucleo (bus compartido, MMU e IRQ).
-    // Si no se conectan, before_end_of_elaboration() los enlaza a valores por defecto.
-    static constexpr uint16_t VECTOR_INT = 0x002;
-    sc_in<bool>  concesion_bus{"concesion_bus"};
-    sc_in<bool>  fallo_bus{"fallo_bus"};
-    sc_in<bool>  irq{"irq"};
-    sc_out<bool> iack{"iack"};
-
-    sc_signal<bool> bus_grant_predeterminado_{"default_bus_grant"};
-    sc_signal<bool> bus_fault_predeterminado_{"default_bus_fault"};
-    sc_signal<bool> irq_predeterminado_{"default_irq"};
-    sc_signal<bool> iack_predeterminado_{"default_iack"};
-
-    uint64_t paradas_bus = 0;
-    uint64_t accesos_bus = 0;
     uint64_t instrucciones_retiradas = 0;
 
     BancoRegistros registros;
@@ -158,17 +116,6 @@ SC_MODULE(Cpu) {
     bool error_instruccion_;
     bool error_direccion_instruccion_;
     bool error_pila_;
-    bool fallo_memoria_;
-
-    void before_end_of_elaboration() override {
-        bus_grant_predeterminado_.write(true);
-        bus_fault_predeterminado_.write(false);
-        irq_predeterminado_.write(false);
-        if (concesion_bus.bind_count() == 0) concesion_bus(bus_grant_predeterminado_);
-        if (fallo_bus.bind_count() == 0) fallo_bus(bus_fault_predeterminado_);
-        if (irq.bind_count() == 0)       irq(irq_predeterminado_);
-        if (iack.bind_count() == 0)      iack(iack_predeterminado_);
-    }
 
     SC_HAS_PROCESS(Cpu);
 
@@ -194,8 +141,7 @@ SC_MODULE(Cpu) {
           pipeline_habilitado_(pipeline_habilitado),
           error_instruccion_(false),
           error_direccion_instruccion_(false),
-          error_pila_(false),
-          fallo_memoria_(false) {
+          error_pila_(false) {
         conectar_registros();
         conectar_alu();
 
@@ -209,11 +155,8 @@ SC_MODULE(Cpu) {
                   << r_dato_lectura1_senal << r_dato_lectura2_senal << ar_dato_lectura_senal
                   << bandera_z_senal << bandera_c_senal
                   << resultado_alu_senal << bandera_z_alu_senal << bandera_c_alu_senal << bandera_n_alu_senal
-                  << dato_lectura_datos << dato_lectura_io
-                  << concesion_bus << fallo_bus;
+                  << dato_lectura_datos << dato_lectura_io;
     }
-
-    bool fallo_memoria() const { return fallo_memoria_; }
 
     uint8_t leer_registro(uint8_t indice) const {
         return registros.leer_r(indice);
@@ -354,9 +297,9 @@ private:
         pc_habilitar_escritura_senal.write(true);
     }
 
-    void establecer_operacion_alu(isa::OperacionAlu8 operacion) {
-        OperacionAlu operacion_hardware = ALU_ADD;
-        if (isa::a_operacion_alu_hardware(operacion, operacion_hardware)) {
+    void establecer_operacion_alu(isa::OperacionAlu operacion) {
+        CodigoAlu operacion_hardware = ALU_ADD;
+        if (isa::a_codigo_alu(operacion, operacion_hardware)) {
             op_alu_senal.write(operacion_hardware);
         }
     }
@@ -545,20 +488,16 @@ private:
                                        : (direccion_t)decodificada_.dir10);
                 dato_escritura_datos.write(r_dato_lectura1_senal.read());
                 habilitar_escritura_datos.write(true);
-                if (concesion_bus.read() && !fallo_bus.read()) {
-                    escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
-                }
+                escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
                 break;
 
             case EstadoCpu::ESCRIBIR_PILA:
                 direccion_datos.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 1u));
                 dato_escritura_datos.write(dato_guardado_);
                 habilitar_escritura_datos.write(true);
-                if (concesion_bus.read() && !fallo_bus.read()) {
-                    sp_dato_escritura_senal.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 1u));
-                    sp_habilitar_escritura_senal.write(true);
-                    escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
-                }
+                sp_dato_escritura_senal.write((direccion_t)(static_cast<uint16_t>(sp_senal.read()) - 1u));
+                sp_habilitar_escritura_senal.write(true);
+                escribir_siguiente_pc((uint16_t)(pc_instruccion_ + decodificada_.longitud));
                 break;
 
             case EstadoCpu::LEER_PILA:
@@ -639,12 +578,10 @@ private:
         error_instruccion_ = false;
         error_direccion_instruccion_ = false;
         error_pila_ = false;
-        fallo_memoria_ = false;
     }
 
     bool tiene_error_fatal() const {
-        return error_instruccion_ || error_direccion_instruccion_ ||
-               error_pila_ || fallo_memoria_;
+        return error_instruccion_ || error_direccion_instruccion_ || error_pila_;
     }
 
     void detener_con_error_instruccion(bool error_direccion) {
@@ -889,18 +826,12 @@ private:
                 break;
 
             case EstadoCpu::LEER_MEMORIA:
-                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
-                if (!concesion_bus.read()) { ++paradas_bus; break; }
-                ++accesos_bus;
                 dato_guardado_ = (uint8_t)dato_lectura_datos.read();
                 establecer_estado(EstadoCpu::CONFIRMAR_MEMORIA);
                 break;
 
             case EstadoCpu::ESCRIBIR_MEMORIA:
             case EstadoCpu::ESCRIBIR_PILA:
-                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
-                if (!concesion_bus.read()) { ++paradas_bus; break; }
-                ++accesos_bus;
                 establecer_estado(EstadoCpu::INACTIVA);
                 completado = true;
                 break;
@@ -914,24 +845,15 @@ private:
                 break;
 
             case EstadoCpu::LEER_PILA:
-                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
-                if (!concesion_bus.read()) { ++paradas_bus; break; }
-                ++accesos_bus;
                 dato_guardado_ = (uint8_t)dato_lectura_datos.read();
                 establecer_estado(EstadoCpu::CONFIRMAR_PILA);
                 break;
 
             case EstadoCpu::LLAMADA_ALTA:
-                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
-                if (!concesion_bus.read()) { ++paradas_bus; break; }
-                ++accesos_bus;
                 establecer_estado(EstadoCpu::LLAMADA_BAJA);
                 break;
 
             case EstadoCpu::LLAMADA_BAJA:
-                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
-                if (!concesion_bus.read()) { ++paradas_bus; break; }
-                ++accesos_bus;
                 establecer_estado(EstadoCpu::CONFIRMAR_LLAMADA);
                 break;
 
@@ -943,17 +865,11 @@ private:
                 break;
 
             case EstadoCpu::RETORNO_BAJO:
-                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
-                if (!concesion_bus.read()) { ++paradas_bus; break; }
-                ++accesos_bus;
                 retorno_bajo_ = (uint8_t)dato_lectura_datos.read();
                 establecer_estado(EstadoCpu::RETORNO_ALTO);
                 break;
 
             case EstadoCpu::RETORNO_ALTO: {
-                if (fallo_bus.read()) { fallo_memoria_ = true; establecer_estado(EstadoCpu::DETENIDA); detenido = true; break; }
-                if (!concesion_bus.read()) { ++paradas_bus; break; }
-                ++accesos_bus;
                 retorno_alto_ = (uint8_t)dato_lectura_datos.read();
                 const uint16_t destino =
                     (uint16_t)(((uint16_t)(retorno_alto_ & 0x03u) << 8) |
@@ -1011,22 +927,13 @@ private:
             establecer_pc_busqueda(0);
             establecer_estado_busqueda(EstadoBusqueda::BUSCAR_PRIMERO);
             limpiar_errores();
-            iack.write(false);
             establecer_estado(EstadoCpu::INACTIVA);
             return;
         }
 
         if (!clk.event() || !clk.read()) return;
 
-        iack.write(false);
-
         const EstadoCpu actual = estado_actual(estado);
-        if (actual == EstadoCpu::DETENIDA && irq.read() && !tiene_error_fatal()) {
-            iack.write(true);
-            establecer_estado(EstadoCpu::INACTIVA);
-            vaciar_etapa_busqueda(VECTOR_INT);
-            return;
-        }
 
         bool completado = false;
         bool redirigir = false;

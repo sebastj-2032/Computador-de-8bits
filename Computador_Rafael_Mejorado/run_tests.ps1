@@ -12,7 +12,7 @@ param(
 Write-Host "=== ByteCompress-8: Suite de Pruebas Automatizadas ===" -ForegroundColor Cyan
 
 if (-not $Wsl) {
-    if (Test-Path "build\tests\test_sanity.exe") {
+    if (Test-Path "build\tests\prueba_tipos.exe") {
         Write-Host "Intentando ejecucion de CTest nativo en Windows..." -ForegroundColor Yellow
         try {
             ctest --test-dir build --output-on-failure
@@ -32,6 +32,9 @@ if (-not $Wsl) {
 
 if ($Wsl) {
     Write-Host "Ejecutando pruebas CTest en WSL 2..." -ForegroundColor Green
-    wsl -e bash -c "cd '/mnt/c/Users/herna/c++ projects/Arquitectura/Computador Inicial' && cmake -B build-linux && cmake --build build-linux && ctest --test-dir build-linux --output-on-failure"
+    Push-Location $PSScriptRoot
+    $rutaWsl = (wsl -e wslpath -a "$PWD").Trim()
+    Pop-Location
+    wsl -e bash -c "cd '$rutaWsl' && cmake -S . -B build-linux && cmake --build build-linux && ctest --test-dir build-linux --output-on-failure"
     exit $LASTEXITCODE
 }

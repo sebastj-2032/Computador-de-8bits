@@ -35,15 +35,12 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 # ==============================================================================
 # Punto de entrada de la simulacion de ByteCompress-8
 # ==============================================================================
-add_executable(bytecompress8_sim sim/sim_main.cpp)
-target_link_libraries(bytecompress8_sim PRIVATE SystemC::systemc)
+add_executable(simulacion_bc8 sim/simulacion.cpp)
+target_link_libraries(simulacion_bc8 PRIVATE SystemC::systemc)
 
-add_executable(bc8_validate tools/bc8_validate.cpp)
-
-add_executable(bc8_run tools/bc8_run.cpp)
-target_link_libraries(bc8_run PRIVATE SystemC::systemc)
-target_compile_definitions(bc8_run PRIVATE BYTECOMPRESS8_VERSION="${PROJECT_VERSION}")
-set_target_properties(bc8_run PROPERTIES OUTPUT_NAME bc8)
+add_executable(bc8 tools/ejecutor_bc8.cpp)
+target_link_libraries(bc8 PRIVATE SystemC::systemc)
+target_compile_definitions(bc8 PRIVATE BYTECOMPRESS8_VERSION="${PROJECT_VERSION}")
 
 # ==============================================================================
 # Habilitacion del framework de pruebas automatizadas (CTest)

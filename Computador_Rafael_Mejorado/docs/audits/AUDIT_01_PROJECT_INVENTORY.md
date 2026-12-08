@@ -88,13 +88,13 @@ Nota: el nombre físico en el árbol es `ripple_carry_adder8.h`, no
 
 ### `sim/`
 
-- `sim_main.cpp`: punto de entrada principal de la simulación demostrativa.
+- `simulacion.cpp`: punto de entrada principal de la simulación demostrativa.
 - `minimal_smoke_module.h`: módulo adicional de infraestructura SystemC.
 
 ### `tests/`
 
 - `CMakeLists.txt`: 17 pruebas CTest.
-- `integration/test_systemc_env.cpp`: integración del entorno SystemC.
+- `integration/prueba_entorno_systemc.cpp`: integración del entorno SystemC.
 - `unit/`: pruebas de componentes, CPU, pipeline, ByteStreamIO, firmware,
   ISA, formato `.bc8` y sus casos límite.
 
@@ -114,8 +114,8 @@ Nota: el nombre físico en el árbol es `ripple_carry_adder8.h`, no
 
 ### Puntos de entrada
 
-- SistemaC: `sim/sim_main.cpp`, con `int sc_main(...)`.
-- Runner: `tools/bc8_run.cpp`, con `int sc_main(...)`.
+- SistemaC: `sim/simulacion.cpp`, con `int sc_main(...)`.
+- Runner: `tools/ejecutor_bc8.cpp`, con `int sc_main(...)`.
 - Validador: `tools/bc8_validate.cpp`, con `int main(...)`.
 - Pruebas: ejecutables individuales de `tests/`, registrados por CTest.
 
@@ -123,7 +123,7 @@ Nota: el nombre físico en el árbol es `ripple_carry_adder8.h`, no
 
 La compilación limpia produjo:
 
-- `bytecompress8_sim`
+- `simulacion_bc8`
 - `bc8_validate`
 - `bc8_run`
 - 17 ejecutables de prueba CTest, uno por entrada registrada.
@@ -232,11 +232,11 @@ Pruebas:
 ### Ejecutables ejecutados
 
 ```bash
-./build-audit-01/bytecompress8_sim
+./build-audit-01/simulacion_bc8
 ./build-audit-01/bc8_validate build-linux/phase10-validation/repetitive.bc8
-./build-audit-01/bc8_run compress build-linux/phase10-validation/repetitive.bin \
+./build-audit-01/bc8 compress build-linux/phase10-validation/repetitive.bin \
   build-audit-01/repetitive-audit.bc8
-./build-audit-01/bc8_run decompress build-audit-01/repetitive-audit.bc8 \
+./build-audit-01/bc8 decompress build-audit-01/repetitive-audit.bc8 \
   build-audit-01/repetitive-audit.bin
 cmp build-linux/phase10-validation/repetitive.bin \
   build-audit-01/repetitive-audit.bin
@@ -244,11 +244,11 @@ cmp build-linux/phase10-validation/repetitive.bin \
 
 Resultados:
 
-- `bytecompress8_sim`: terminó con HALT, 12 ciclos, `PC=0x6`, `R0=0x3c`,
+- `simulacion_bc8`: terminó con HALT, 12 ciclos, `PC=0x6`, `R0=0x3c`,
   `R1=0x14`.
 - `bc8_validate`: confirmó `original_size=260`, `blocks=3`.
-- `bc8_run compress`: produjo 29 bytes desde 260 bytes originales.
-- `bc8_run decompress`: reconstruyó 260 bytes.
+- `bc8 compress`: produjo 29 bytes desde 260 bytes originales.
+- `bc8 decompress`: reconstruyó 260 bytes.
 - `cmp`: pasó, sin diferencias.
 
 Por lo tanto, el runner compresión/descompresión y el round-trip fueron

@@ -20,7 +20,7 @@ puede pasar la validación y producir datos alterados sin error.
 
 ## Contraste con la especificación
 
-La implementación de [`bc8_container.h`](../../software/host/bc8_container.h)
+La implementación de [`bc8_container.h`](../../software/anfitrion/contenedor_bc8.h)
 coincide con los campos y las restricciones descritos en la especificación:
 
 | Elemento | Formato v1.0 | Resultado de la inspección y pruebas |
@@ -36,7 +36,7 @@ coincide con los campos y las restricciones descritos en la especificación:
 El validador anfitrión comprueba los campos, los límites y los tokens en
 `validate_container`. El firmware descompresor interpreta esos mismos datos
 mediante instrucciones de la CPU. El runner en
-[`bc8_run.cpp`](../../tools/bc8_run.cpp) exige que la CPU termine con estado
+[`ejecutor_bc8.cpp`](../../tools/ejecutor_bc8.cpp) exige que la CPU termine con estado
 correcto; para compresión, valida además el contenedor producido por el
 firmware. La orden `bc8 validate` es únicamente una validación anfitriona y no
 sustituye a `bc8 decompress`.
@@ -156,12 +156,9 @@ de contenido**: no hay checksum ni mecanismo de integridad equivalente.
    una comparación contra el original.
 3. El tamaño máximo `0xFFFFFFFF` es el límite del campo de formato; no se
    verificó el procesamiento de un archivo físico de ese tamaño.
-4. `tools/bc8_validate.cpp` es una herramienta auxiliar distinta de la CLI
-   `bc8 validate`. Su modo opcional
-   `bc8_validate input.bc8 decoded-output` decodifica en el anfitrión y abre
-   directamente el destino con truncado. Ese modo no se utilizó en estas
-   pruebas ni corresponde a la ruta de descompresión segura por CPU; debe
-   tratarse con cuidado si se usa manualmente.
+4. `bc8 validate <archivo.bc8>` es una comprobación estructural del
+   contenedor en el anfitrión. No decodifica el payload ni sustituye la
+   descompresión segura por CPU, que es la única ruta que reconstruye datos.
 5. No se modificó ninguna implementación ni el formato durante la auditoría.
 
 ## Aclaración práctica añadida: tipos de entrada y tamaño final

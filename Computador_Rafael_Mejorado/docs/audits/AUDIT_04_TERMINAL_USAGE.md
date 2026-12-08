@@ -7,7 +7,7 @@ real y firmware ejecutado por la CPU SystemC.
 
 ## 1. Interfaz actual
 
-El ejecutable se llama `bc8` (`bc8_run` es el nombre del target CMake):
+El ejecutable y el target CMake se llaman `bc8`:
 
 ```text
 bc8 compress --input <archivo> [--output <archivo.bc8>] [--trace <archivo.vcd>] [--replace]
@@ -62,13 +62,13 @@ Hay dos formas de trabajar desde Windows:
    Bash. Una vez que el prompt cambie a uno Linux, ejecutar:
 
 ```bash
-cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador Inicial"
+cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador_Rafael_Mejorado/Computador_Rafael_Mejorado"
 cmake -S . -B build-linux
-cmake --build build-linux --target bc8_run
+cmake --build build-linux --target bc8
 ```
 
 En Linux nativo, el mismo procedimiento aplica, pero `cd` debe apuntar a la
-ruta donde se clonó el proyecto. El target CMake es `bc8_run`; el archivo
+ruta donde se clonó el proyecto. El target CMake es `bc8`; el archivo
 generado es `bc8`. Para ejecutar desde la raíz del proyecto se antepone
 `./build-linux/`. No se necesita ni se ha configurado un comando global `bc8`.
 
@@ -87,7 +87,7 @@ Primero abre PowerShell y sitúate en la carpeta del proyecto. `-LiteralPath`
 preserva los espacios y caracteres especiales de la ruta:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\herna\c++ projects\Arquitectura\Computador Inicial'
+Set-Location -LiteralPath 'C:\Users\herna\c++ projects\Arquitectura\Computador_Rafael_Mejorado/Computador_Rafael_Mejorado'
 ```
 
 Los siguientes comandos asumen que `entrada.bin` ya existe en esa carpeta.
@@ -140,7 +140,7 @@ En Ubuntu/WSL, primero entra a la carpeta del proyecto (en WSL, la unidad
 `C:` se encuentra bajo `/mnt/c`):
 
 ```bash
-cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador Inicial"
+cd "/mnt/c/Users/herna/c++ projects/Arquitectura/Computador_Rafael_Mejorado/Computador_Rafael_Mejorado"
 ```
 
 En Linux nativo reemplaza esa ruta por la ruta real del proyecto. Desde la raíz,
@@ -201,7 +201,7 @@ nativo de Windows.
   `./build-linux/bc8 --help`; desde `build-linux` usa `./bc8 --help`.
 - Si en Windows aparece un mensaje de bloqueo de SAC al intentar
   `.\build\bc8.exe`, abre WSL con `wsl.exe`, navega a
-  `/mnt/c/Users/herna/c++ projects/Arquitectura/Computador Inicial` y usa el
+  `/mnt/c/Users/herna/c++ projects/Arquitectura/Computador_Rafael_Mejorado/Computador_Rafael_Mejorado` y usa el
   comando Linux `./build-linux/bc8 --help`.
 - Si el archivo ejecutable no existe, configura y compila el target siguiendo
   los comandos WSL de la sección 1.1. Para compilar el binario nativo Windows,
@@ -263,8 +263,8 @@ detecta al menos un cambio de contenido ocurrido durante la simulación.
 - El anfitrión no comprime ni descomprime el payload.
 
 La escritura temporal y el manejo de rutas están en
-[`bc8_cli_files.h`](../../tools/bc8_cli_files.h). El ensamblado y la simulación
-continúan en [`bc8_run.cpp`](../../tools/bc8_run.cpp), que crea la CPU,
+[`bc8_cli_files.h`](../../tools/cli_archivos.h). El ensamblado y la simulación
+continúan en [`ejecutor_bc8.cpp`](../../tools/ejecutor_bc8.cpp), que crea la CPU,
 InstructionMemory, DataMemory y ByteStreamIO y avanza SystemC por ciclos.
 `bc8 validate` comparte el validador de formato, pero no sustituye al firmware.
 
@@ -306,7 +306,7 @@ y nombres con espacios, generando también una traza:
 - Descompresión por CPU: 4.042 ciclos; salida de 40 bytes.
 - `cmp` terminó sin diferencias; `bc8 validate` informó un bloque válido.
 
-El target `bc8_run` compiló también con MinGW/Windows. La ejecución de
+El target `bc8` compiló también con MinGW/Windows. La ejecución de
 `bc8.exe --version` fue bloqueada por la directiva de Control de Aplicaciones
 de Windows (SAC) de este entorno; por ello, el comportamiento de ejecución
 nativa Windows no se certifica aquí.
@@ -327,7 +327,7 @@ Ejemplo reproducible desde la raíz del proyecto en WSL/Linux:
 
 ```bash
 cmake -S . -B build-linux
-cmake --build build-linux --target bc8_run
+cmake --build build-linux --target bc8
 ./build-linux/bc8 --help
 ./build-linux/bc8 compress --input "entrada con espacios.bin" \
   --trace "build-linux/compress trace.vcd"
@@ -350,13 +350,11 @@ elimina únicamente después de publicar el contenedor validado.
 
 ## 6. Herramientas y límites de plataforma
 
-- El target CMake se mantiene como `bc8_run` para compatibilidad con los
-  comandos de compilación; el nombre del ejecutable generado es `bc8` (o
-  `bc8.exe` en Windows).
-- El ejecutable independiente `bc8_validate` permanece disponible para
-  comprobaciones de desarrollo. La interfaz de usuario principal es `bc8
-  validate`.
-- `bytecompress8_sim` sigue siendo una demo fija sin operaciones de archivos.
+- El target CMake y el ejecutable generado se llaman `bc8` (o `bc8.exe` en
+  Windows).
+- La validación estructural se realiza con `bc8 validate <archivo.bc8>`; el
+  antiguo ejecutable independiente `bc8_validate` se retiró.
+- `simulacion_bc8` sigue siendo una demo fija sin operaciones de archivos.
 - Se comprobó la ejecución de CLI en WSL/Linux. La compilación Windows puede
   producir `bc8.exe`; esa ruta nativa no se validó en esta modificación.
 - El runner carga el archivo completo en memoria anfitriona; no implementa

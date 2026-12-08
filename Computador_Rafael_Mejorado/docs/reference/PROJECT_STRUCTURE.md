@@ -13,34 +13,40 @@ ByteCompress-8/
 ├── cmake/
 │   └── FindSystemC.cmake           # Descubrimiento de SystemC
 ├── hardware/
-│   ├── common/types.h              # Tipos, constantes y mapa de memoria
+│   ├── computador.h                # Módulo superior: CPU + memorias + E/S
+│   ├── comun/
+│   │   ├── tipos.h                 # Tipos base, constantes y banderas
+│   │   └── mapa_memoria.h          # Mapa descriptivo de la RAM de datos
+│   ├── isa/
+│   │   ├── isa.h                   # Repertorio, opcodes y longitudes
+│   │   ├── decodificador.h         # Decodificación y validación
+│   │   └── ensamblador.h           # Ensamblador de referencia
+│   ├── alu/
+│   │   ├── sumador_completo.h      # Sumador completo de 1 bit
+│   │   ├── sumador_acarreo.h       # Sumador estructural de 8 bits
+│   │   ├── sumador_8bits.h         # Suma/resta funcional
+│   │   └── alu.h                   # ALU de 8 bits
+│   ├── registros/
+│   │   └── banco_registros.h       # GPR, AR, SP, PC y banderas
 │   ├── cpu/
-│   │   ├── full_adder.h            # Sumador completo de 1 bit
-│   │   ├── ripple_carry_adder8.h   # Sumador estructural de 8 bits
-│   │   ├── adder8.h                # Suma/resta funcional
-│   │   ├── alu8.h                  # ALU de 8 bits
-│   │   ├── register_bank.h         # GPR, AR, SP, PC y banderas
-│   │   ├── decoder.h               # Decodificador ISA v2.1
-│   │   ├── assembler.h             # Ensamblador de referencia
-│   │   └── cpu.h                   # CPU, F/D–EX y unidad de control
-│   ├── memory/
-│   │   ├── instruction_memory.h    # Memoria de instrucciones de 1 KiB
-│   │   └── data_memory.h           # RAM de datos de 1 KiB
-│   └── peripherals/
-│       └── byte_stream_io.h        # Periférico aislado FIFO RX/TX
+│   │   ├── estados.h               # Estados de ejecución y búsqueda
+│   │   └── cpu.h                   # CPU, pipeline F/D-EX y control
+│   ├── memoria/
+│   │   ├── memoria_instrucciones.h # Memoria de instrucciones de 1 KiB
+│   │   └── memoria_datos.h         # RAM de datos de 1 KiB
+│   └── perifericos/
+│       └── flujo_bytes.h           # Periférico aislado FIFO RX/TX
 ├── software/
 │   ├── firmware/
-│   │   ├── compress_program.h      # Imagen ISA compresora
-│   │   └── decompress_program.h    # Imagen ISA descompresora
-│   └── host/
-│       └── bc8_container.h         # Validador estructural del formato
+│   │   ├── compresor.h             # Imagen ISA compresora
+│   │   └── descompresor.h          # Imagen ISA descompresora
+│   └── anfitrion/
+│       └── contenedor_bc8.h        # Validador estructural del formato
 ├── tools/
-│   ├── bc8_run.cpp                 # CLI y entorno anfitrión de simulación
-│   ├── bc8_cli_files.h             # Parsing y publicación segura de archivos
-│   └── bc8_validate.cpp            # Herramienta independiente de validación
+│   ├── ejecutor_bc8.cpp            # CLI y entorno anfitrión de simulación
+│   └── cli_archivos.h              # Parsing y publicación segura de archivos
 ├── sim/
-│   ├── sim_main.cpp                # Demo de hardware (sc_main)
-│   └── minimal_smoke_module.h      # Smoke test de SystemC
+│   └── simulacion.cpp              # Demo de hardware (sc_main)
 ├── tests/
 │   ├── CMakeLists.txt              # Registro de 18 pruebas CTest
 │   ├── unit/                       # Componentes, CPU, ISA y firmware
@@ -64,10 +70,11 @@ ByteCompress-8/
 
 ## Entradas ejecutables
 
-- `bytecompress8_sim`: demo de SystemC definida en `sim/sim_main.cpp`.
-- `bc8` (`bc8_run` como target CMake): CLI de compresión/descompresión por CPU,
-  validación, trazas y métricas.
-- `bc8_validate`: validador independiente de desarrollo.
+- `simulacion_bc8`: demo de SystemC definida en `sim/simulacion.cpp`.
+- `bc8`: CLI de compresión/descompresión por CPU, validación, trazas y
+  métricas.
+- `bc8 validate`: validación estructural sin ejecutar la CPU (sustituye al
+  antiguo `bc8_validate`).
 - Pruebas unitarias e integración: targets registrados en CTest.
 
 Para distinguir capacidades implementadas de las ausentes, consulta

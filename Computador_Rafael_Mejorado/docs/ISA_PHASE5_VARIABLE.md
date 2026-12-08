@@ -4,7 +4,7 @@
 **Fecha**: 16 de noviembre de 2026
 **Estado**: ISA v2.0 aprobada para la Fase 5 mediante ADR-013, con extensión aditiva `INC ARx` aprobada mediante ADR-014
 **Relación con la arquitectura vigente**: esta es la ISA normativa. La decisión anterior de 16 bits fijos queda supersedida; el hardware de memoria y registros no cambia.
-**Implementación de referencia**: `hardware/cpu/decoder.h`, `hardware/cpu/assembler.h`, `tests/unit/test_decoder.cpp`
+**Implementación de referencia**: `hardware/isa/decodificador.h`, `hardware/isa/ensamblador.h`, `tests/unit/prueba_decodificador.cpp`
 **Estado actual**: decodificador, ensamblador y ejecución en `bc8::Cpu` están implementados; el firmware de compresión/descompresión usa esta ISA.
 
 ---
@@ -383,7 +383,7 @@ El decodificador comprueba `PC > 0x3FE` antes de acceder al buffer; una vez leid
 
 El total de palabras válidas es **19.601**, frente a 19.607 de la ISA de 16 bits fijos. La diferencia es anecdótica; lo relevante es que la partición es disjunta y no hay ambigüedad.
 
-> Los recuentos de 2 bytes incluyen los 1.023 destinos válidos por salto/llamada. Los de 3 bytes incluyen las 1.024 direcciones de datos por `LOAD`/`STORE`. Se verifican exhaustivamente en `tests/unit/test_decoder.cpp`.
+> Los recuentos de 2 bytes incluyen los 1.023 destinos válidos por salto/llamada. Los de 3 bytes incluyen las 1.024 direcciones de datos por `LOAD`/`STORE`. Se verifican exhaustivamente en `tests/unit/prueba_decodificador.cpp`.
 
 ---
 
@@ -485,13 +485,13 @@ El total de palabras válidas es **19.601**, frente a 19.607 de la ISA de 16 bit
 5. **Etiquetas**: resuelven a direcciones de byte; el ensamblador parchea los 10 bits en la instrucción de 2 bytes correspondiente.
 6. **`0x3FF`**: se inicializa a `HALT` como defensa en profundidad, aunque la CU nunca debe buscar allí.
 
-El ensamblador de referencia (`hardware/cpu/assembler.h`) implementa estas reglas para el subconjunto de la fase y se usa en las pruebas de ida y vuelta.
+El ensamblador de referencia (`hardware/isa/ensamblador.h`) implementa estas reglas para el subconjunto de la fase y se usa en las pruebas de ida y vuelta.
 
 ---
 
 ## 12. Pruebas de la especificación
 
-`tests/unit/test_decoder.cpp` cubre:
+`tests/unit/prueba_decodificador.cpp` cubre:
 
 1. Longitud de cada instrucción (1, 2, 3 y `11` inválido).
 2. Decodificación de todas las instrucciones de las tres tablas.
@@ -512,8 +512,8 @@ El ensamblador de referencia (`hardware/cpu/assembler.h`) implementa estas regla
 | Elemento | Estado |
 | :--- | :--- |
 | Especificación formal | **Aprobada** (ADR-013; documento normativo) |
-| Decodificador puro | **Implementado y probado** (`hardware/cpu/decoder.h`) |
-| Ensamblador de referencia | **Implementado y probado** (`hardware/cpu/assembler.h`) |
+| Decodificador puro | **Implementado y probado** (`hardware/isa/decodificador.h`) |
+| Ensamblador de referencia | **Implementado y probado** (`hardware/isa/ensamblador.h`) |
 | Suite del decodificador | **60.618 comprobaciones, 0 fallos** en la última ejecución |
 | CPU completa | **No implementada** (fuera del alcance de esta fase) |
 | Cargador que valide y cargue imágenes | **Pendiente** |

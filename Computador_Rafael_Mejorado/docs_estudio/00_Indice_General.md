@@ -33,28 +33,29 @@ posterior, SystemC y C++20 en Windows / C++17 en otras plataformas.
 
 | Componente | Ubicación y funciones/símbolos principales |
 |---|---|
-| ISA e instrucciones | [decoder.h](../hardware/cpu/decoder.h): `isa::Op`, `DecodedInstruction`, `instruction_length()` y `decode()`. Especificaciones de referencia: [ISA.md](../docs/ISA.md) y [ISA_PHASE5_VARIABLE.md](../docs/ISA_PHASE5_VARIABLE.md). |
+| ISA e instrucciones | [decoder.h](../hardware/isa/decodificador.h): `isa::Op`, `DecodedInstruction`, `instruction_length()` y `decode()`. Especificaciones de referencia: [ISA.md](../docs/ISA.md) y [ISA_PHASE5_VARIABLE.md](../docs/ISA_PHASE5_VARIABLE.md). |
 | CPU y pipeline | [cpu.h](../hardware/cpu/cpu.h): `Cpu`, `PipelineEntry`, `tick()`, `drive_outputs()`, `progress_fetch_stage()`, `queue_fetch_entry()`, `issue_fetch_entry()` y `advance_execute_stage()`. |
-| Program Counter | [register_bank.h](../hardware/cpu/register_bank.h): puertos `pc_out`/`pc_in` y actualización en `sync_update()`; [cpu.h](../hardware/cpu/cpu.h): `read_program_counter()` y `write_next_pc()`. |
-| Banco de registros | [register_bank.h](../hardware/cpu/register_bank.h): `RegisterBank`, `comb_read()` y `sync_update()`. |
-| ALU y aritmética | [alu8.h](../hardware/cpu/alu8.h): `Alu8`, `prepare_adder()`, `compute()` y `evaluate_logic()`; [adder8.h](../hardware/cpu/adder8.h): `Adder8`; [ripple_carry_adder8.h](../hardware/cpu/ripple_carry_adder8.h): `RippleCarryAdder8`; [full_adder.h](../hardware/cpu/full_adder.h): `FullAdder`. |
-| Ensamblador | [assembler.h](../hardware/cpu/assembler.h): `Assembler` y `finalize()`. El demo lo usa para formar su programa. |
-| Memorias | [instruction_memory.h](../hardware/memory/instruction_memory.h): `InstructionMemory`, `read_process()` y `load_program()`; [data_memory.h](../hardware/memory/data_memory.h): `DataMemory`, `read_process()` y `write_process()`. Tipos y mapa declarativo: [types.h](../hardware/common/types.h). |
-| Periférico | [byte_stream_io.h](../hardware/peripherals/byte_stream_io.h): `ByteStreamIO`, `tick()`, `host_push_rx()` y `host_pop_tx()`. |
-| Firmware | [compress_program.h](../software/firmware/compress_program.h): `assemble_compressor()`; [decompress_program.h](../software/firmware/decompress_program.h): `assemble_decompressor()`. |
-| Formato y herramientas host | [bc8_container.h](../software/host/bc8_container.h); [bc8_run.cpp](../tools/bc8_run.cpp); [bc8_validate.cpp](../tools/bc8_validate.cpp). |
+| Program Counter | [register_bank.h](../hardware/registros/banco_registros.h): puertos `pc_out`/`pc_in` y actualización en `sync_update()`; [cpu.h](../hardware/cpu/cpu.h): `read_program_counter()` y `write_next_pc()`. |
+| Banco de registros | [register_bank.h](../hardware/registros/banco_registros.h): `RegisterBank`, `comb_read()` y `sync_update()`. |
+| ALU y aritmética | [alu8.h](../hardware/alu/alu.h): `Alu8`, `prepare_adder()`, `compute()` y `evaluate_logic()`; [adder8.h](../hardware/alu/sumador_8bits.h): `Adder8`; [ripple_carry_adder8.h](../hardware/alu/sumador_acarreo.h): `RippleCarryAdder8`; [full_adder.h](../hardware/alu/sumador_completo.h): `FullAdder`. |
+| Ensamblador | [assembler.h](../hardware/isa/ensamblador.h): `Assembler` y `finalize()`. El demo lo usa para formar su programa. |
+| Memorias | [instruction_memory.h](../hardware/memoria/memoria_instrucciones.h): `InstructionMemory`, `read_process()` y `load_program()`; [data_memory.h](../hardware/memoria/memoria_datos.h): `DataMemory`, `read_process()` y `write_process()`. Tipos y mapa declarativo: [types.h](../hardware/comun/tipos.h). |
+| Periférico | [byte_stream_io.h](../hardware/perifericos/flujo_bytes.h): `ByteStreamIO`, `tick()`, `host_push_rx()` y `host_pop_tx()`. |
+| Firmware | [compress_program.h](../software/firmware/compresor.h): `assemble_compressor()`; [decompress_program.h](../software/firmware/descompresor.h): `assemble_decompressor()`. |
+| Formato y herramientas host | [contenedor_bc8.h](../software/anfitrion/contenedor_bc8.h); [ejecutor_bc8.cpp](../tools/ejecutor_bc8.cpp); validación estructural con `bc8 validate`. |
 
 ## Relaciones y puntos de entrada
 
-- `Cpu` instancia y conecta su `RegisterBank` y `Alu8`. La CPU usa el
-  decodificador y se conecta a memorias y `ByteStreamIO`.
-- La composición externa se realiza en dos arneses: [sim_main.cpp](../sim/sim_main.cpp)
-  para la demostración y [bc8_run.cpp](../tools/bc8_run.cpp) para la CLI.
-- El demo usa `sc_main()`, ensambla un programa con `Assembler`, lo carga con
-  `InstructionMemory::load_program()` y lee el PC mediante
-  `Cpu::read_program_counter()`.
-- La CLI también tiene `sc_main()` en `bc8_run.cpp`; el validador separado
-  tiene `main()` en [bc8_validate.cpp](../tools/bc8_validate.cpp).
+- `Cpu` instancia y conecta su `BancoRegistros` y su ALU. La CPU usa el
+  decodificador y se conecta a memorias y `ByteStreamIO` a través del módulo
+  [Computador](../hardware/computador.h).
+- La composición reutilizable está en [computador.h](../hardware/computador.h);
+  la demo está en [simulacion.cpp](../sim/simulacion.cpp) y la CLI en
+  [ejecutor_bc8.cpp](../tools/ejecutor_bc8.cpp).
+- El demo usa `sc_main()`, ensambla un programa con `Ensamblador`, lo carga en
+  la memoria de instrucciones y lee el resultado con `Computador`.
+- La CLI también tiene `sc_main()` en `ejecutor_bc8.cpp`; la validación
+  estructural es el subcomando `bc8 validate`.
 
 ## Pruebas y ejecución
 

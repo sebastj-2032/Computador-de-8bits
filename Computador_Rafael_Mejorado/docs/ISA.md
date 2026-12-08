@@ -26,7 +26,7 @@ Este archivo identifica la ISA usada por la CPU y las herramientas. La tabla de 
 
 `Rd`/`Rs` seleccionan `R0–R3` con 2 bits; `ARx` selecciona `AR0`/`AR1` con 1 bit. `LDI10` carga un AR de 10 bits y `INC ARx` lo incrementa módulo 1024 para recorrer buffers. No existe transferencia directa GPR↔AR. Los bits reservados deben ser cero; las codificaciones no canónicas y opcodes reservados se rechazan.
 
-Los subopcodes ALU de la ISA se traducen explícitamente al selector `bc8::AluOp` mediante `bc8::isa::to_hardware_alu_op` en [decoder.h](../hardware/cpu/decoder.h); sus valores no son idénticos para `AND`, `OR`, `XOR` y `CMP`.
+Los subopcodes ALU de la ISA se traducen explícitamente al selector `bc8::CodigoAlu` mediante `bc8::isa::a_codigo_alu` en [isa.h](../hardware/isa/isa.h); sus valores no son idénticos para `AND`, `OR`, `XOR` y `CMP`.
 
 ## Semántica de control y pila
 
@@ -37,10 +37,10 @@ Los subopcodes ALU de la ISA se traducen explícitamente al selector `bc8::AluOp
 
 ## Implementación y límites de alcance
 
-- Decodificador puro: [decoder.h](../hardware/cpu/decoder.h).
+- Decodificador puro: [decoder.h](../hardware/isa/decodificador.h).
 - CPU segmentada: [cpu.h](../hardware/cpu/cpu.h); organización, riesgos y temporización: [CPU_PHASE7_PIPELINE.md](./CPU_PHASE7_PIPELINE.md).
-- Ensamblador de referencia con etiquetas y validación de destinos: [assembler.h](../hardware/cpu/assembler.h).
+- Ensamblador de referencia con etiquetas y validación de destinos: [assembler.h](../hardware/isa/ensamblador.h).
 - La extensión aditiva `INC ARx`, el opcode y su justificación se registran en ADR-014 de [DECISIONS.md](./DECISIONS.md).
-- Pruebas: [test_decoder.cpp](../tests/unit/test_decoder.cpp) y [test_cpu.cpp](../tests/unit/test_cpu.cpp).
+- Pruebas: [prueba_decodificador.cpp](../tests/unit/prueba_decodificador.cpp) y [prueba_cpu.cpp](../tests/unit/prueba_cpu.cpp).
 - La CPU ejecuta imágenes cargadas en `InstructionMemory`; `Assembler::finalize()` comprueba que los destinos de control sean inicios de instrucción. `IN`/`OUT` se integran con `ByteStreamIO`; el mapa de puertos y su contrato están en [BYTESTREAMIO_PHASE8.md](./BYTESTREAMIO_PHASE8.md). El runner `bc8` ensambla y carga sus firmware integrados y gestiona archivos; no existe un comando general para cargar imágenes arbitrarias del usuario.
 - El formato de archivo `.bc8` es independiente de la codificación de instrucciones y conserva su propia especificación en [BC8_FORMAT.md](./BC8_FORMAT.md).

@@ -1,7 +1,7 @@
 # CPU, pipeline y Program Counter de ByteCompress-8
 
 > **Fuente principal:** el comportamiento descrito aquí se contrastó con
-> `hardware/cpu/cpu.h`, `hardware/cpu/register_bank.h` y las memorias que se
+> `hardware/cpu/cpu.h`, `hardware/registros/banco_registros.h` y las memorias que se
 > conectan a la CPU. El antecedente
 > [CPU_PHASE7_PIPELINE.md](../docs/CPU_PHASE7_PIPELINE.md) sirve como contexto,
 > no reemplaza la lectura del código actual.
@@ -46,9 +46,9 @@ confundir el solapamiento de F/D–EX con ejecución fuera de orden.
 | Lectura y secuenciación de instrucciones | [`drive_outputs()`](../hardware/cpu/cpu.h#L480), [`progress_fetch_stage()`](../hardware/cpu/cpu.h#L686), [`queue_fetch_entry()`](../hardware/cpu/cpu.h#L664) |
 | Transferencia F/D → EX | [`issue_fetch_entry()`](../hardware/cpu/cpu.h#L749) |
 | Ejecución y estados multiciclo | [`drive_execute()`](../hardware/cpu/cpu.h#L375) y [`advance_execute_stage()`](../hardware/cpu/cpu.h#L786) |
-| Almacenamiento del PC arquitectónico | [`RegisterBank::pc`](../hardware/cpu/register_bank.h#L76) en `hardware/cpu/register_bank.h` |
-| Memoria de instrucciones externa | [`InstructionMemory`](../hardware/memory/instruction_memory.h#L21) en `hardware/memory/instruction_memory.h` |
-| Ensamblado, carga y programa de demostración | [sim_main.cpp](../sim/sim_main.cpp#L82) |
+| Almacenamiento del PC arquitectónico | [`RegisterBank::pc`](../hardware/registros/banco_registros.h#L76) en `hardware/registros/banco_registros.h` |
+| Memoria de instrucciones externa | [`InstructionMemory`](../hardware/memoria/memoria_instrucciones.h#L21) en `hardware/memoria/memoria_instrucciones.h` |
+| Ensamblado, carga y programa de demostración | [sim_main.cpp](../sim/simulacion.cpp#L82) |
 
 `Cpu` mantiene señales de índices y datos para GPR, registros de dirección,
 SP, PC, banderas y ALU. El constructor enlaza esas señales con `RegisterBank`
@@ -98,8 +98,8 @@ cpu.instruction_address(instruction_address);
 cpu.instruction_data(instruction_data);
 ```
 
-Los extractos de integración están en [sim_main.cpp](../sim/sim_main.cpp#L38)
-y [la instancia de CPU](../sim/sim_main.cpp#L53); muestran la conexión externa.
+Los extractos de integración están en [sim_main.cpp](../sim/simulacion.cpp#L38)
+y [la instancia de CPU](../sim/simulacion.cpp#L53); muestran la conexión externa.
 Los puertos de RAM de datos y E/S se enlazan de forma análoga en el mismo
 `sc_main()`.
 
@@ -165,7 +165,7 @@ El fragmento corresponde a
 el cursor de Fetch; para los bytes siguientes se usa el PC de inicio
 conservado en `fetch_instruction_pc_`. El dato leído llega por
 `instruction_data`, conectado a la salida combinacional de
-[`InstructionMemory::read_process()`](../hardware/memory/instruction_memory.h#L34).
+[`InstructionMemory::read_process()`](../hardware/memoria/memoria_instrucciones.h#L34).
 
 En [`progress_fetch_stage()`](../hardware/cpu/cpu.h#L686), `FETCH_FIRST`
 guarda `instruction_data` en `fetch_bytes_[0]`, obtiene la longitud con
@@ -368,7 +368,7 @@ opcionales ([`before_end_of_elaboration()`](../hardware/cpu/cpu.h#L163)).
 
 No existe un `program_counter.h` ni un `program_counter.cpp`. El PC
 arquitectónico de 10 bits es el miembro `pc` de `RegisterBank`, declarado y
-actualizado dentro de [register_bank.h](../hardware/cpu/register_bank.h). El
+actualizado dentro de [register_bank.h](../hardware/registros/banco_registros.h). El
 archivo es header-only: la declaración de puertos/estado y los métodos que
 implementan reset, lectura y actualización están en el mismo `.h`; no hay una
 implementación separada en `.cpp`.
@@ -382,12 +382,12 @@ inspecciona el PC arquitectónico, no el cursor privado de Fetch. Véanse
 
 | Operación | Código y efecto |
 |---|---|
-| Declaración | Miembro [`addr_t pc`](../hardware/cpu/register_bank.h#L76) y puertos `pc_out`, `pc_in`, `pc_write_en`, `pc_inc` ([register_bank.h](../hardware/cpu/register_bank.h#L53)) |
-| Reset | `reset_state()` asigna `pc = 0x000` ([línea 161](../hardware/cpu/register_bank.h#L161)) |
-| Actualización normal | `sync_update()` captura `pc_in` si `pc_write_en` está activo ([línea 125](../hardware/cpu/register_bank.h#L125)) |
+| Declaración | Miembro [`addr_t pc`](../hardware/registros/banco_registros.h#L76) y puertos `pc_out`, `pc_in`, `pc_write_en`, `pc_inc` ([register_bank.h](../hardware/registros/banco_registros.h#L53)) |
+| Reset | `reset_state()` asigna `pc = 0x000` ([línea 161](../hardware/registros/banco_registros.h#L161)) |
+| Actualización normal | `sync_update()` captura `pc_in` si `pc_write_en` está activo ([línea 125](../hardware/registros/banco_registros.h#L125)) |
 | Incremento dedicado | Si no hay escritura explícita y `pc_inc` está activo, suma uno |
-| Consulta | [`read_pc()`](../hardware/cpu/register_bank.h#L193) devuelve el valor; [`Cpu::read_program_counter()`](../hardware/cpu/cpu.h#L230) lo expone para inspección |
-| Escritura directa | [`write_pc()`](../hardware/cpu/register_bank.h#L197) asigna el miembro; es una API de acceso directo, no la ruta normal de ejecución de CPU |
+| Consulta | [`read_pc()`](../hardware/registros/banco_registros.h#L193) devuelve el valor; [`Cpu::read_program_counter()`](../hardware/cpu/cpu.h#L230) lo expone para inspección |
+| Escritura directa | [`write_pc()`](../hardware/registros/banco_registros.h#L197) asigna el miembro; es una API de acceso directo, no la ruta normal de ejecución de CPU |
 
 La ruta síncrona del banco es:
 
@@ -400,12 +400,12 @@ if (pc_write_en.read() == true) {
 }
 ```
 
-En [`RegisterBank::sync_update()`](../hardware/cpu/register_bank.h#L91), una
+En [`RegisterBank::sync_update()`](../hardware/registros/banco_registros.h#L91), una
 escritura explícita tiene prioridad sobre el incremento. Ambos caminos
 recortan el valor a `ADDR_MASK`, y después `update_sync_outputs()` refleja el
 PC en `pc_out`. El proceso se registra sensible al flanco positivo de `clk` y
 al reset en el constructor del banco
-([register_bank.h](../hardware/cpu/register_bank.h#L214)).
+([register_bank.h](../hardware/registros/banco_registros.h#L214)).
 
 El reset inicializa PC y SP además del resto del banco:
 
@@ -440,7 +440,7 @@ void write_pc(uint16_t val) {
 
 `read_pc()` devuelve el miembro almacenado; `write_pc()` lo enmascara a diez
 bits y actualiza la salida. Son métodos inline de
-[`RegisterBank`](../hardware/cpu/register_bank.h#L193). La CPU ofrece este
+[`RegisterBank`](../hardware/registros/banco_registros.h#L193). La CPU ofrece este
 acceso de solo lectura:
 
 ```cpp
@@ -553,7 +553,7 @@ arquitectónica comprometida.
 
 ## 6. Recorrido de la PC y del pipeline en el programa de demostración
 
-`sim/sim_main.cpp` ensambla y carga esta secuencia:
+`sim/simulacion.cpp` ensambla y carga esta secuencia:
 
 ```cpp
 bc8::isa::Assembler program;
@@ -563,11 +563,11 @@ program.alu(bc8::isa::AluOp8::ADD, 0, 1);
 program.halt();
 ```
 
-El fragmento está en [sim_main.cpp](../sim/sim_main.cpp#L82). La imagen
+El fragmento está en [sim_main.cpp](../sim/simulacion.cpp#L82). La imagen
 contiene `48 28`, `49 14`, `40 0C` y `1C`; la memoria de instrucciones
 presenta el byte solicitado de manera combinacional. El resultado final que
 la demo comprueba es `R0=0x3C`
-([verificación](../sim/sim_main.cpp#L125)).
+([verificación](../sim/simulacion.cpp#L125)).
 
 La siguiente traza didáctica enumera los flancos activos de `tick()` desde que
 se desactiva reset, suponiendo la memoria de instrucciones normal, sin esperas
@@ -596,11 +596,11 @@ que el PC arquitectónico se adelante al prefetchear.
 
 ## 7. Comprobación y límites de las conclusiones
 
-`tests/unit/test_cpu_pipeline.cpp` construye dos instancias con la misma
+`tests/unit/prueba_cpu_pipeline.cpp` construye dos instancias con la misma
 imagen: una con `pipeline_enabled=true` y otra con `false`. Compara GPR, AR,
 SP, PC, banderas y resultados de memoria, y exige
 `pipelined_cycles < sequential_cycles`
-([comparación de ciclos](../tests/unit/test_cpu_pipeline.cpp#L186)). Esto
+([comparación de ciclos](../tests/unit/prueba_cpu_pipeline.cpp#L186)). Esto
 respalda la equivalencia del caso de prueba y una reducción relativa de ciclos
 para ese programa; no demuestra que cualquier firmware tenga la misma mejora.
 

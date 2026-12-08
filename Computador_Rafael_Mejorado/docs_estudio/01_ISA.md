@@ -1,7 +1,7 @@
 # ISA de ByteCompress-8: repertorio e implementación
 
 > **Fuente normativa para el estudio:** el código actual en
-> `hardware/cpu/decoder.h`, `hardware/cpu/assembler.h` y `hardware/cpu/cpu.h`.
+> `hardware/isa/decodificador.h`, `hardware/isa/ensamblador.h` y `hardware/cpu/cpu.h`.
 > Las especificaciones históricas en `docs/` se usan como contexto y se
 > contrastan con esas fuentes.
 
@@ -24,16 +24,16 @@ ocupan 1, 2 o 3 bytes.
 
 | Responsabilidad | Archivo y símbolos principales |
 |---|---|
-| Etiquetas internas de operación ya decodificada | [decoder.h: `Op`](../hardware/cpu/decoder.h#L42) |
-| Subcódigos de ALU propios de la ISA | [decoder.h: `AluOp8`](../hardware/cpu/decoder.h#L80) |
-| Campos que produce el decoder | [decoder.h: `DecodedInstruction`](../hardware/cpu/decoder.h#L129) |
-| Longitud y decodificación de bytes | [decoder.h: `instruction_length()`](../hardware/cpu/decoder.h#L148), [decoder.h: `decode()`](../hardware/cpu/decoder.h#L236) |
-| Conversión de subcódigo ALU a selector de hardware | [decoder.h: `to_hardware_alu_op()`](../hardware/cpu/decoder.h#L91) |
-| Codificación de instrucciones y validación de etiquetas | [assembler.h: `Assembler`](../hardware/cpu/assembler.h#L30), [métodos de emisión](../hardware/cpu/assembler.h#L214), [`finalize()`](../hardware/cpu/assembler.h#L56) |
+| Etiquetas internas de operación ya decodificada | [decoder.h: `Op`](../hardware/isa/decodificador.h#L42) |
+| Subcódigos de ALU propios de la ISA | [decoder.h: `AluOp8`](../hardware/isa/decodificador.h#L80) |
+| Campos que produce el decoder | [decoder.h: `DecodedInstruction`](../hardware/isa/decodificador.h#L129) |
+| Longitud y decodificación de bytes | [decoder.h: `instruction_length()`](../hardware/isa/decodificador.h#L148), [decoder.h: `decode()`](../hardware/isa/decodificador.h#L236) |
+| Conversión de subcódigo ALU a selector de hardware | [decoder.h: `to_hardware_alu_op()`](../hardware/isa/decodificador.h#L91) |
+| Codificación de instrucciones y validación de etiquetas | [assembler.h: `Assembler`](../hardware/isa/ensamblador.h#L30), [métodos de emisión](../hardware/isa/ensamblador.h#L214), [`finalize()`](../hardware/isa/ensamblador.h#L56) |
 | Fetch, almacenamiento interetapa y emisión a ejecución | [cpu.h: `PipelineEntry`](../hardware/cpu/cpu.h#L141), [`progress_fetch_stage()`](../hardware/cpu/cpu.h#L686), [`queue_fetch_entry()`](../hardware/cpu/cpu.h#L664), [`issue_fetch_entry()`](../hardware/cpu/cpu.h#L749) |
 | Selección del comportamiento por operación | [cpu.h: `drive_execute()`](../hardware/cpu/cpu.h#L375), [`advance_execute_stage()`](../hardware/cpu/cpu.h#L786) |
-| Ejemplo que ensambla y carga un programa | [sim_main.cpp: `sc_main()`](../sim/sim_main.cpp#L9) |
-| Pruebas de campos, codificación y ensamblador | [test_decoder.cpp](../tests/unit/test_decoder.cpp) |
+| Ejemplo que ensambla y carga un programa | [sim_main.cpp: `sc_main()`](../sim/simulacion.cpp#L9) |
+| Pruebas de campos, codificación y ensamblador | [prueba_decodificador.cpp](../tests/unit/prueba_decodificador.cpp) |
 
 `Op` no contiene los valores binarios de los opcodes. Por ejemplo, `Op::INC`
 es una etiqueta C++ para el resultado del decoder; el opcode binario `0x0` se
@@ -151,15 +151,15 @@ El opcode indicado es `b0[5:2]`; `R` son los dos bits bajos de `b0`.
 
 | Instrucción | Opcode | Categoría | Formato | Operandos | Función y efectos (registros, banderas, PC) | Decodificación → ejecución |
 |---|---:|---|---|---|---|---|
-| `INC Rd` | `0x0` | Aritmética unaria | 1 byte, `LL=00` | GPR `Rd=R` | `Rd←Rd+1` modular; actualiza `Z,C,N`; PC secuencial | [`decode()` L274](../hardware/cpu/decoder.h#L274) → [`drive_execute()` L394](../hardware/cpu/cpu.h#L394), ALU |
-| `DEC Rd` | `0x1` | Aritmética unaria | 1 byte, `LL=00` | GPR `Rd=R` | `Rd←Rd−1` modular; actualiza `Z,C,N`; PC secuencial | [`decode()` L275](../hardware/cpu/decoder.h#L275) → [`drive_execute()` L395](../hardware/cpu/cpu.h#L395), ALU |
-| `NOT Rd` | `0x2` | Lógica unaria | 1 byte, `LL=00` | GPR `Rd=R` | `Rd←~Rd` (8 bits); actualiza `Z,N`, y la ALU produce `C=0`; PC secuencial | [`decode()` L276](../hardware/cpu/decoder.h#L276) → [`drive_execute()` L396](../hardware/cpu/cpu.h#L396), ALU |
-| `PUSH Rs` | `0x3` | Pila / almacenamiento | 1 byte, `LL=00` | GPR fuente `Rs=R`; SP | Escribe el byte en la pila y decrementa `SP`; PC secuencial si completa; banderas intactas | [`decode()` L277](../hardware/cpu/decoder.h#L277) → [`advance_execute_stage()` L806](../hardware/cpu/cpu.h#L806), [`drive_outputs()` L553](../hardware/cpu/cpu.h#L553) |
-| `POP Rd` | `0x4` | Pila / carga | 1 byte, `LL=00` | GPR destino `Rd=R`; SP | `Rd←mem[SP]`, luego `SP←SP+1`; PC secuencial; banderas intactas | [`decode()` L278](../hardware/cpu/decoder.h#L278) → [`advance_execute_stage()` L818](../hardware/cpu/cpu.h#L818), [`drive_outputs()` L564](../hardware/cpu/cpu.h#L564) |
-| `RET` | `0x5` | Control / pila | 1 byte, `LL=00` | `R=00`; SP y dos bytes de RAM | Recupera dirección de retorno, actualiza `SP` y redirige PC; banderas intactas | [`decode()` L279](../hardware/cpu/decoder.h#L279) → [`advance_execute_stage()` L850](../hardware/cpu/cpu.h#L850), [`drive_outputs()` L601](../hardware/cpu/cpu.h#L601) |
-| `NOP` | `0x6` | Control | 1 byte, `LL=00` | `R=00` | No cambia GPR ni banderas; PC secuencial | [`decode()` L283](../hardware/cpu/decoder.h#L283) → [`drive_execute()` L454](../hardware/cpu/cpu.h#L454) |
-| `HALT` | `0x7` | Control | 1 byte, `LL=00` | `R=00` | Pasa el estado de CPU a detenido. No solicita avance secuencial de PC; banderas intactas | [`decode()` L287](../hardware/cpu/decoder.h#L287) → [`advance_execute_stage()` L869](../hardware/cpu/cpu.h#L869) |
-| `INC ARx` | `0x8` | Aritmética de dirección | 1 byte, `LL=00` | `R[0]` elige AR0/AR1; `R[1]` debe ser 0 | `ARx←(ARx+1) mod 1024`; no cambia banderas; PC secuencial | [`decode()` L291](../hardware/cpu/decoder.h#L291) → [`drive_execute()` L437](../hardware/cpu/cpu.h#L437) |
+| `INC Rd` | `0x0` | Aritmética unaria | 1 byte, `LL=00` | GPR `Rd=R` | `Rd←Rd+1` modular; actualiza `Z,C,N`; PC secuencial | [`decode()` L274](../hardware/isa/decodificador.h#L274) → [`drive_execute()` L394](../hardware/cpu/cpu.h#L394), ALU |
+| `DEC Rd` | `0x1` | Aritmética unaria | 1 byte, `LL=00` | GPR `Rd=R` | `Rd←Rd−1` modular; actualiza `Z,C,N`; PC secuencial | [`decode()` L275](../hardware/isa/decodificador.h#L275) → [`drive_execute()` L395](../hardware/cpu/cpu.h#L395), ALU |
+| `NOT Rd` | `0x2` | Lógica unaria | 1 byte, `LL=00` | GPR `Rd=R` | `Rd←~Rd` (8 bits); actualiza `Z,N`, y la ALU produce `C=0`; PC secuencial | [`decode()` L276](../hardware/isa/decodificador.h#L276) → [`drive_execute()` L396](../hardware/cpu/cpu.h#L396), ALU |
+| `PUSH Rs` | `0x3` | Pila / almacenamiento | 1 byte, `LL=00` | GPR fuente `Rs=R`; SP | Escribe el byte en la pila y decrementa `SP`; PC secuencial si completa; banderas intactas | [`decode()` L277](../hardware/isa/decodificador.h#L277) → [`advance_execute_stage()` L806](../hardware/cpu/cpu.h#L806), [`drive_outputs()` L553](../hardware/cpu/cpu.h#L553) |
+| `POP Rd` | `0x4` | Pila / carga | 1 byte, `LL=00` | GPR destino `Rd=R`; SP | `Rd←mem[SP]`, luego `SP←SP+1`; PC secuencial; banderas intactas | [`decode()` L278](../hardware/isa/decodificador.h#L278) → [`advance_execute_stage()` L818](../hardware/cpu/cpu.h#L818), [`drive_outputs()` L564](../hardware/cpu/cpu.h#L564) |
+| `RET` | `0x5` | Control / pila | 1 byte, `LL=00` | `R=00`; SP y dos bytes de RAM | Recupera dirección de retorno, actualiza `SP` y redirige PC; banderas intactas | [`decode()` L279](../hardware/isa/decodificador.h#L279) → [`advance_execute_stage()` L850](../hardware/cpu/cpu.h#L850), [`drive_outputs()` L601](../hardware/cpu/cpu.h#L601) |
+| `NOP` | `0x6` | Control | 1 byte, `LL=00` | `R=00` | No cambia GPR ni banderas; PC secuencial | [`decode()` L283](../hardware/isa/decodificador.h#L283) → [`drive_execute()` L454](../hardware/cpu/cpu.h#L454) |
+| `HALT` | `0x7` | Control | 1 byte, `LL=00` | `R=00` | Pasa el estado de CPU a detenido. No solicita avance secuencial de PC; banderas intactas | [`decode()` L287](../hardware/isa/decodificador.h#L287) → [`advance_execute_stage()` L869](../hardware/cpu/cpu.h#L869) |
+| `INC ARx` | `0x8` | Aritmética de dirección | 1 byte, `LL=00` | `R[0]` elige AR0/AR1; `R[1]` debe ser 0 | `ARx←(ARx+1) mod 1024`; no cambia banderas; PC secuencial | [`decode()` L291](../hardware/isa/decodificador.h#L291) → [`drive_execute()` L437](../hardware/cpu/cpu.h#L437) |
 
 Para `RET`, `R≠00` es `NON_CANONICAL`; para `INC ARx`, `R[1]≠0` también
 lo es. Los códigos de 1 byte `0x9–0xF` son reservados.
@@ -171,26 +171,26 @@ operaciones. Los opcodes principales `0x1–0xE` identifican las demás formas.
 
 | Instrucción | Opcode principal / subopcode | Categoría | Formato | Operandos | Función y efectos (registros, banderas, PC) | Decodificación → ejecución |
 |---|---|---|---|---|---|---|
-| `ADD Rd,Rs` | `0x0 / alu=0` | Aritmética | 2 bytes, `LL=01` | GPR `Rd`, GPR `Rs` | `Rd←Rd+Rs`; escribe `Rd`, actualiza `Z,C,N`; PC secuencial | [`decode()` L311](../hardware/cpu/decoder.h#L311) → [`drive_execute()` L380](../hardware/cpu/cpu.h#L380), [`Alu8::compute()`](../hardware/cpu/alu8.h#L176) |
+| `ADD Rd,Rs` | `0x0 / alu=0` | Aritmética | 2 bytes, `LL=01` | GPR `Rd`, GPR `Rs` | `Rd←Rd+Rs`; escribe `Rd`, actualiza `Z,C,N`; PC secuencial | [`decode()` L311](../hardware/isa/decodificador.h#L311) → [`drive_execute()` L380](../hardware/cpu/cpu.h#L380), [`Alu8::compute()`](../hardware/alu/alu.h#L176) |
 | `SUB Rd,Rs` | `0x0 / alu=1` | Aritmética | 2 bytes, `LL=01` | GPR `Rd`, GPR `Rs` | `Rd←Rd−Rs`; escribe `Rd`, actualiza `Z,C,N`; PC secuencial | Mismo decode ALU → `drive_execute()` L380 y ALU |
 | `AND Rd,Rs` | `0x0 / alu=2` | Lógica | 2 bytes, `LL=01` | GPR `Rd`, GPR `Rs` | `Rd←Rd & Rs`; escribe `Rd`, actualiza `Z,C,N`; PC secuencial | Mismo decode ALU → `drive_execute()` L380 y ALU |
 | `OR Rd,Rs` | `0x0 / alu=3` | Lógica | 2 bytes, `LL=01` | GPR `Rd`, GPR `Rs` | `Rd←Rd \| Rs`; escribe `Rd`, actualiza `Z,C,N`; PC secuencial | Mismo decode ALU → `drive_execute()` L380 y ALU |
 | `XOR Rd,Rs` | `0x0 / alu=4` | Lógica | 2 bytes, `LL=01` | GPR `Rd`, GPR `Rs` | `Rd←Rd ^ Rs`; escribe `Rd`, actualiza `Z,C,N`; PC secuencial | Mismo decode ALU → `drive_execute()` L380 y ALU |
 | `CMP Rd,Rs` | `0x0 / alu=5` | Comparación | 2 bytes, `LL=01` | GPR `Rd`, GPR `Rs` | Calcula `Rd−Rs`, no escribe `Rd` (`wb=0`); actualiza `Z,C,N`; PC secuencial | Mismo decode ALU → `drive_execute()` L380; la escritura se inhibe con `decoded_.writeback` |
-| `MOV Rd,Rs` | `0x1` | Transferencia entre registros | 2 bytes, `LL=01` | GPR destino y fuente | Copia `Rs` a `Rd`; banderas intactas; PC secuencial | [`decode()` L333](../hardware/cpu/decoder.h#L333) → [`drive_execute()` L414](../hardware/cpu/cpu.h#L414) |
-| `LDI Rd,imm8` | `0x2` | Carga inmediata | 2 bytes, `LL=01` | GPR y byte inmediato | `Rd←imm8`; banderas intactas; PC secuencial | [`decode()` L342](../hardware/cpu/decoder.h#L342) → [`drive_execute()` L422](../hardware/cpu/cpu.h#L422) |
-| `LDI10 AR0,addr10` | `0x3` | Carga inmediata de dirección | 2 bytes, `LL=01` | Dirección de 10 bits | `AR0←addr10`; banderas intactas; PC secuencial | [`decode()` L347](../hardware/cpu/decoder.h#L347) → [`drive_execute()` L429](../hardware/cpu/cpu.h#L429) |
-| `LDI10 AR1,addr10` | `0x4` | Carga inmediata de dirección | 2 bytes, `LL=01` | Dirección de 10 bits | `AR1←addr10`; banderas intactas; PC secuencial | [`decode()` L352](../hardware/cpu/decoder.h#L352) → [`drive_execute()` L430](../hardware/cpu/cpu.h#L430) |
-| `JMP addr10` | `0x5` | Control incondicional | 2 bytes, `LL=01` | Destino absoluto | Redirige PC a `addr10`; banderas intactas | [`decode()` L357](../hardware/cpu/decoder.h#L357) → [`branch_taken()` L365](../hardware/cpu/cpu.h#L365), `advance_execute_stage()` |
-| `JZ addr10` | `0x6` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `Z` | Si `Z=1`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L358](../hardware/cpu/decoder.h#L358) → `branch_taken()` y `advance_execute_stage()` |
-| `JNZ addr10` | `0x7` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `Z` | Si `Z=0`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L359](../hardware/cpu/decoder.h#L359) → `branch_taken()` y `advance_execute_stage()` |
-| `JC addr10` | `0x8` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `C` | Si `C=1`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L360](../hardware/cpu/decoder.h#L360) → `branch_taken()` y `advance_execute_stage()` |
-| `JNC addr10` | `0x9` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `C` | Si `C=0`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L361](../hardware/cpu/decoder.h#L361) → `branch_taken()` y `advance_execute_stage()` |
-| `CALL addr10` | `0xA` | Subrutina / control | 2 bytes, `LL=01` | Destino y retorno `instruction_pc_+length` | Guarda retorno en dos bytes de pila, mueve `SP` dos posiciones y redirige PC; banderas intactas | [`decode()` L372](../hardware/cpu/decoder.h#L372) → [`advance_execute_stage()` L829](../hardware/cpu/cpu.h#L829), estados CALL en `drive_outputs()` |
-| `LOAD Rd,[ARx]` | `0xB` | Carga indirecta | 2 bytes, `LL=01` | GPR destino, selector y dirección de ARx | `Rd←mem[ARx]`; banderas intactas; PC secuencial tras lectura/commit | [`decode()` L387](../hardware/cpu/decoder.h#L387) → estado `MEMORY_READ` y [`MEMORY_COMMIT`](../hardware/cpu/cpu.h#L519) |
-| `STORE [ARx],Rs` | `0xC` | Almacenamiento indirecto | 2 bytes, `LL=01` | GPR fuente, selector y dirección de ARx | `mem[ARx]←Rs`; banderas intactas; PC secuencial tras escritura | [`decode()` L396](../hardware/cpu/decoder.h#L396) → `MEMORY_WRITE` en [`drive_outputs()`](../hardware/cpu/cpu.h#L536) |
-| `IN Rd,port8` | `0xD` | Entrada de E/S aislada | 2 bytes, `LL=01` | Puerto y GPR destino | Lee del puerto, escribe byte en `Rd`; banderas intactas; PC secuencial tras commit | [`decode()` L405](../hardware/cpu/decoder.h#L405) → [`advance_execute_stage()` L861](../hardware/cpu/cpu.h#L861), `IO_READ`/`IO_READ_COMMIT` |
-| `OUT port8,Rs` | `0xE` | Salida de E/S aislada | 2 bytes, `LL=01` | Puerto y GPR fuente | Escribe el byte de `Rs` al puerto; banderas intactas; PC secuencial | [`decode()` L410](../hardware/cpu/decoder.h#L410) → [`advance_execute_stage()` L865](../hardware/cpu/cpu.h#L865), `IO_WRITE` |
+| `MOV Rd,Rs` | `0x1` | Transferencia entre registros | 2 bytes, `LL=01` | GPR destino y fuente | Copia `Rs` a `Rd`; banderas intactas; PC secuencial | [`decode()` L333](../hardware/isa/decodificador.h#L333) → [`drive_execute()` L414](../hardware/cpu/cpu.h#L414) |
+| `LDI Rd,imm8` | `0x2` | Carga inmediata | 2 bytes, `LL=01` | GPR y byte inmediato | `Rd←imm8`; banderas intactas; PC secuencial | [`decode()` L342](../hardware/isa/decodificador.h#L342) → [`drive_execute()` L422](../hardware/cpu/cpu.h#L422) |
+| `LDI10 AR0,addr10` | `0x3` | Carga inmediata de dirección | 2 bytes, `LL=01` | Dirección de 10 bits | `AR0←addr10`; banderas intactas; PC secuencial | [`decode()` L347](../hardware/isa/decodificador.h#L347) → [`drive_execute()` L429](../hardware/cpu/cpu.h#L429) |
+| `LDI10 AR1,addr10` | `0x4` | Carga inmediata de dirección | 2 bytes, `LL=01` | Dirección de 10 bits | `AR1←addr10`; banderas intactas; PC secuencial | [`decode()` L352](../hardware/isa/decodificador.h#L352) → [`drive_execute()` L430](../hardware/cpu/cpu.h#L430) |
+| `JMP addr10` | `0x5` | Control incondicional | 2 bytes, `LL=01` | Destino absoluto | Redirige PC a `addr10`; banderas intactas | [`decode()` L357](../hardware/isa/decodificador.h#L357) → [`branch_taken()` L365](../hardware/cpu/cpu.h#L365), `advance_execute_stage()` |
+| `JZ addr10` | `0x6` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `Z` | Si `Z=1`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L358](../hardware/isa/decodificador.h#L358) → `branch_taken()` y `advance_execute_stage()` |
+| `JNZ addr10` | `0x7` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `Z` | Si `Z=0`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L359](../hardware/isa/decodificador.h#L359) → `branch_taken()` y `advance_execute_stage()` |
+| `JC addr10` | `0x8` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `C` | Si `C=1`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L360](../hardware/isa/decodificador.h#L360) → `branch_taken()` y `advance_execute_stage()` |
+| `JNC addr10` | `0x9` | Control condicional | 2 bytes, `LL=01` | Destino; consulta `C` | Si `C=0`, redirige; si no, PC secuencial; banderas intactas | [`decode()` L361](../hardware/isa/decodificador.h#L361) → `branch_taken()` y `advance_execute_stage()` |
+| `CALL addr10` | `0xA` | Subrutina / control | 2 bytes, `LL=01` | Destino y retorno `instruction_pc_+length` | Guarda retorno en dos bytes de pila, mueve `SP` dos posiciones y redirige PC; banderas intactas | [`decode()` L372](../hardware/isa/decodificador.h#L372) → [`advance_execute_stage()` L829](../hardware/cpu/cpu.h#L829), estados CALL en `drive_outputs()` |
+| `LOAD Rd,[ARx]` | `0xB` | Carga indirecta | 2 bytes, `LL=01` | GPR destino, selector y dirección de ARx | `Rd←mem[ARx]`; banderas intactas; PC secuencial tras lectura/commit | [`decode()` L387](../hardware/isa/decodificador.h#L387) → estado `MEMORY_READ` y [`MEMORY_COMMIT`](../hardware/cpu/cpu.h#L519) |
+| `STORE [ARx],Rs` | `0xC` | Almacenamiento indirecto | 2 bytes, `LL=01` | GPR fuente, selector y dirección de ARx | `mem[ARx]←Rs`; banderas intactas; PC secuencial tras escritura | [`decode()` L396](../hardware/isa/decodificador.h#L396) → `MEMORY_WRITE` en [`drive_outputs()`](../hardware/cpu/cpu.h#L536) |
+| `IN Rd,port8` | `0xD` | Entrada de E/S aislada | 2 bytes, `LL=01` | Puerto y GPR destino | Lee del puerto, escribe byte en `Rd`; banderas intactas; PC secuencial tras commit | [`decode()` L405](../hardware/isa/decodificador.h#L405) → [`advance_execute_stage()` L861](../hardware/cpu/cpu.h#L861), `IO_READ`/`IO_READ_COMMIT` |
+| `OUT port8,Rs` | `0xE` | Salida de E/S aislada | 2 bytes, `LL=01` | Puerto y GPR fuente | Escribe el byte de `Rs` al puerto; banderas intactas; PC secuencial | [`decode()` L410](../hardware/isa/decodificador.h#L410) → [`advance_execute_stage()` L865](../hardware/cpu/cpu.h#L865), `IO_WRITE` |
 
 Para la familia de control, `decode()` verifica rango de destino, pero el
 assembler valida además que el destino apunte a un inicio de instrucción.
@@ -201,8 +201,8 @@ a un byte interior que también forme una codificación válida.
 
 | Instrucción | Opcode | Categoría | Formato | Operandos | Función y efectos (registros, banderas, PC) | Decodificación → ejecución |
 |---|---:|---|---|---|---|---|
-| `LOAD Rd,[addr10]` | `0x0` | Carga directa de memoria | 3 bytes, `LL=10` | GPR destino y dirección absoluta de datos | Lee un byte, escribe `Rd`; banderas intactas; PC secuencial tras commit | [`decode()` L428](../hardware/cpu/decoder.h#L428) → estados `MEMORY_READ`/`MEMORY_COMMIT` |
-| `STORE [addr10],Rs` | `0x1` | Almacenamiento directo en memoria | 3 bytes, `LL=10` | Dirección absoluta de datos y GPR fuente | Escribe un byte en memoria; banderas intactas; PC secuencial tras escritura | [`decode()` L437](../hardware/cpu/decoder.h#L437) → estado `MEMORY_WRITE` |
+| `LOAD Rd,[addr10]` | `0x0` | Carga directa de memoria | 3 bytes, `LL=10` | GPR destino y dirección absoluta de datos | Lee un byte, escribe `Rd`; banderas intactas; PC secuencial tras commit | [`decode()` L428](../hardware/isa/decodificador.h#L428) → estados `MEMORY_READ`/`MEMORY_COMMIT` |
+| `STORE [addr10],Rs` | `0x1` | Almacenamiento directo en memoria | 3 bytes, `LL=10` | Dirección absoluta de datos y GPR fuente | Escribe un byte en memoria; banderas intactas; PC secuencial tras escritura | [`decode()` L437](../hardware/isa/decodificador.h#L437) → estado `MEMORY_WRITE` |
 
 Los bits `p[5:0]` deben ser cero. Los opcodes principales `0x2–0xF` de esta
 clase son reservados.
@@ -236,7 +236,7 @@ actualiza `SP+2` y PC. Véanse
 
 ### 6.1 La longitud se obtiene del primer byte
 
-En [`instruction_length()`](../hardware/cpu/decoder.h#L148) se examinan solo
+En [`instruction_length()`](../hardware/isa/decodificador.h#L148) se examinan solo
 los dos bits superiores:
 
 ```cpp
@@ -257,7 +257,7 @@ interpretar el resto.
 
 ### 6.2 El decoder representa el resultado, no los bytes
 
-[`DecodedInstruction`](../hardware/cpu/decoder.h#L129) almacena una operación
+[`DecodedInstruction`](../hardware/isa/decodificador.h#L129) almacena una operación
 abstracta y sus operandos:
 
 ```cpp
@@ -284,7 +284,7 @@ ejemplo, un `LDI` informa `op`, `rd` e `imm8`; una instrucción `JZ` informa
 paquete puede ejecutarse.
 
 `decode(bytes, available, pc)` en
-[`decoder.h`](../hardware/cpu/decoder.h#L236) valida, en orden, dirección de
+[`decoder.h`](../hardware/isa/decodificador.h#L236) valida, en orden, dirección de
 inicio, presencia del primer byte, prefijo de longitud, límite de memoria,
 disponibilidad de todos los bytes y canonicidad de los campos. Después extrae
 opcode y payload. Para 2 bytes, la reconstrucción es:
@@ -347,13 +347,13 @@ switch (opcode) {
 ```
 
 El fragmento corresponde a `decode()` en
-[decoder.h](../hardware/cpu/decoder.h#L268). La extracción permite que `INC`
+[decoder.h](../hardware/isa/decodificador.h#L268). La extracción permite que `INC`
 y `DEC` marquen un destino (`rd`), mientras `PUSH` marca una fuente (`rs`);
 la CPU no tiene que volver a interpretar los bits originales.
 
 ### 6.3 El ensamblador produce bytes conforme al mismo formato
 
-El método [`Assembler::alu()`](../hardware/cpu/assembler.h#L103) valida
+El método [`Assembler::alu()`](../hardware/isa/ensamblador.h#L103) valida
 registros y subopcode, empaqueta campos, y delega la escritura de los dos
 bytes:
 
@@ -366,11 +366,11 @@ const uint16_t p = (uint16_t)(((uint16_t)code << 7) |
 return emit_2(0x0, p);
 ```
 
-`emit_2()` en [assembler.h](../hardware/cpu/assembler.h#L227) forma el primer
+`emit_2()` en [assembler.h](../hardware/isa/ensamblador.h#L227) forma el primer
 byte con el prefijo `01`, el opcode y los dos bits altos del payload; el
 segundo byte recibe los ocho bits bajos. `emit_1()` y `emit_3()` implementan
-respectivamente los prefijos `00` y `10` ([líneas 214](../hardware/cpu/assembler.h#L214)
-y [236](../hardware/cpu/assembler.h#L236)).
+respectivamente los prefijos `00` y `10` ([líneas 214](../hardware/isa/ensamblador.h#L214)
+y [236](../hardware/isa/ensamblador.h#L236)).
 
 Este es el emisor real de una instrucción de 2 bytes:
 
@@ -390,7 +390,7 @@ los dos bits altos del payload ocupan `b0[1:0]`, y el segundo `push_back`
 emite los ocho bits restantes. `ensure_space()` evita que la instrucción
 invada el centinela; `mark_start()` registra la dirección para validar
 destinos al terminar de ensamblar. El original está en
-[assembler.h: `emit_2()`](../hardware/cpu/assembler.h#L227).
+[assembler.h: `emit_2()`](../hardware/isa/ensamblador.h#L227).
 
 En salto/llamada, `emit_jump()` registra el sitio y valida el rango. Al
 finalizar, `Assembler::finalize()` resuelve etiquetas y consulta `starts_` para
@@ -468,7 +468,7 @@ combinacional de `Alu8` provee resultado y `Z,C,N`.
 
 Los subopcodes de ISA y selectores de hardware tienen numeraciones distintas
 para varias operaciones. `to_hardware_alu_op()` de
-[decoder.h](../hardware/cpu/decoder.h#L91) realiza la traducción; la CPU la
+[decoder.h](../hardware/isa/decodificador.h#L91) realiza la traducción; la CPU la
 solicita desde [`set_alu_operation()`](../hardware/cpu/cpu.h#L358). No se debe
 conectar directamente el valor de `AluOp8` al puerto `alu_op`.
 
@@ -493,14 +493,14 @@ if (pc_write_en.read() == true) {
 }
 ```
 
-Véase [register_bank.h](../hardware/cpu/register_bank.h#L125). En la ruta de
+Véase [register_bank.h](../hardware/registros/banco_registros.h#L125). En la ruta de
 instrucciones de esta CPU, la CPU calcula `instruction_pc_ + decoded_.length`
 para la continuación; en saltos escribe el destino. No se debe asumir que el
 PC avanza siempre una sola posición.
 
 ## 8. Recorrido de ejemplo: `ADD R0,R1`
 
-La demo real de [sim_main.cpp](../sim/sim_main.cpp#L81) ensambla:
+La demo real de [sim_main.cpp](../sim/simulacion.cpp#L81) ensambla:
 
 ```cpp
 program.ldi(0, 0x28);
@@ -514,7 +514,7 @@ program.halt();
    emite `40 0C`. `HALT` emite `1C`. La imagen resultante es
    `48 28 49 14 40 0C 1C`.
 2. `sim_main.cpp` llama `finalize()` y carga `program.image()` en
-   `InstructionMemory::load_program()` ([sim_main.cpp, carga](../sim/sim_main.cpp#L87)).
+   `InstructionMemory::load_program()` ([sim_main.cpp, carga](../sim/simulacion.cpp#L87)).
 3. En el fetch de `40 0C`, `LL=01` determina longitud 2 y opcode principal
    `0x0`. `decode()` reconstruye `p=0x00C` y produce
    `{op=ALU, alu=ADD, rd=0, rs=1, writeback=true, length=2}`.
@@ -548,12 +548,12 @@ sequenceDiagram
 ## 9. Pruebas y demostración
 
 La prueba más directa de la ISA es
-[tests/unit/test_decoder.cpp](../tests/unit/test_decoder.cpp): incluye pruebas
+[tests/unit/prueba_decodificador.cpp](../tests/unit/prueba_decodificador.cpp): incluye pruebas
 de longitud (`test_instruction_length`), vectores de 1/2/3 bytes, codificaciones
 inválidas, round-trip ensamblador→decoder y errores del ensamblador. La
-ejecución integrada está en [tests/unit/test_cpu.cpp](../tests/unit/test_cpu.cpp)
+ejecución integrada está en [tests/unit/prueba_cpu.cpp](../tests/unit/prueba_cpu.cpp)
 y el pipeline diferencial en
-[tests/unit/test_cpu_pipeline.cpp](../tests/unit/test_cpu_pipeline.cpp).
+[tests/unit/prueba_cpu_pipeline.cpp](../tests/unit/prueba_cpu_pipeline.cpp).
 
 Para repetir la demo, desde la raíz:
 

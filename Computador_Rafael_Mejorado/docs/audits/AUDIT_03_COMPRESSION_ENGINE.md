@@ -47,15 +47,15 @@ truncada y un modo de bloque inválido. CTest aprobó **17/17** pruebas.
    compresión llama a `validate_container` para verificar la estructura y el
    tamaño original; no solicita ni usa la salida decodificada de esa función.
 
-Referencias: [`bc8_run.cpp`](../../tools/bc8_run.cpp#L51) prepara framing;
-[`compress_program.h`](../../software/firmware/compress_program.h#L55) recibe
-bloques, [`compress_program.h`](../../software/firmware/compress_program.h#L98)
+Referencias: [`bc8_run.cpp`](../../tools/ejecutor_bc8.cpp#L51) prepara framing;
+[`compress_program.h`](../../software/firmware/compresor.h#L55) recibe
+bloques, [`compress_program.h`](../../software/firmware/compresor.h#L98)
 recorre los datos y forma tokens,
-[`compress_program.h`](../../software/firmware/compress_program.h#L157) decide
-el modo, y [`compress_program.h`](../../software/firmware/compress_program.h#L165)
+[`compress_program.h`](../../software/firmware/compresor.h#L157) decide
+el modo, y [`compress_program.h`](../../software/firmware/compresor.h#L165)
 emite los registros. La carga del programa y el enlace con CPU están en
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L148) y
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L221).
+[`bc8_run.cpp`](../../tools/ejecutor_bc8.cpp#L148) y
+[`bc8_run.cpp`](../../tools/ejecutor_bc8.cpp#L221).
 
 ## 3. Flujo real de descompresión
 
@@ -76,16 +76,16 @@ emite los registros. La carga del programa y el enlace con CPU están en
    el archivo reconstruido.
 
 Referencias: validación de la cabecera y registros en
-[`decompress_program.h`](../../software/firmware/decompress_program.h#L38) y
-[`decompress_program.h`](../../software/firmware/decompress_program.h#L61);
-copiado RAW en [`decompress_program.h`](../../software/firmware/decompress_program.h#L122);
+[`decompress_program.h`](../../software/firmware/descompresor.h#L38) y
+[`decompress_program.h`](../../software/firmware/descompresor.h#L61);
+copiado RAW en [`decompress_program.h`](../../software/firmware/descompresor.h#L122);
 decodificación de tokens en
-[`decompress_program.h`](../../software/firmware/decompress_program.h#L136),
-[`decompress_program.h`](../../software/firmware/decompress_program.h#L178) y
-[`decompress_program.h`](../../software/firmware/decompress_program.h#L200).
+[`decompress_program.h`](../../software/firmware/descompresor.h#L136),
+[`decompress_program.h`](../../software/firmware/descompresor.h#L178) y
+[`decompress_program.h`](../../software/firmware/descompresor.h#L200).
 La recogida y escritura final del runner están en
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L264) y
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L313).
+[`bc8_run.cpp`](../../tools/ejecutor_bc8.cpp#L264) y
+[`bc8_run.cpp`](../../tools/ejecutor_bc8.cpp#L313).
 
 ## 4. Responsabilidades comprobadas
 
@@ -98,15 +98,15 @@ La recogida y escritura final del runner están en
 | Validador anfitrión | En la ruta de compresión de `bc8_run`, valida la estructura del `.bc8` sin pedir salida decodificada. El ejecutable independiente `bc8_validate` sí ofrece decodificación opcional para comprobaciones fuera del runner. |
 
 El framing por bloques de la entrada de compresión se implementa en
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L51); el límite y backpressure de las
-FIFO se implementan en [`byte_stream_io.h`](../../hardware/peripherals/byte_stream_io.h#L13)
-y [`byte_stream_io.h`](../../hardware/peripherals/byte_stream_io.h#L70).
+[`bc8_run.cpp`](../../tools/ejecutor_bc8.cpp#L51); el límite y backpressure de las
+FIFO se implementan en [`byte_stream_io.h`](../../hardware/perifericos/flujo_bytes.h#L13)
+y [`byte_stream_io.h`](../../hardware/perifericos/flujo_bytes.h#L70).
 `bc8_run` no llama al validador para decodificar al comprimir, ni al validador
 ni a otro decodificador anfitrión al descomprimir.
 
 ## 5. Evidencia de ejecución en la CPU
 
-- En [`bc8_run.cpp`](../../tools/bc8_run.cpp#L148), el runner ensambla uno de
+- En [`bc8_run.cpp`](../../tools/ejecutor_bc8.cpp#L148), el runner ensambla uno de
   los programas de firmware; después lo carga en InstructionMemory.
 - La instancia real de CPU y sus conexiones a memoria y ByteStreamIO se crean
   en el runner; el ciclo principal llama `sc_start` repetidamente, mientras
@@ -131,7 +131,7 @@ interfaz para reproducirlos es el argumento opcional `[trace.vcd]` de
 ## 6. Pruebas independientes de archivos
 
 Los archivos se crearon en una carpeta temporal bajo `build-linux`, se
-procesaron con `bc8_run compress` y `bc8_run decompress`, y se compararon con
+procesaron con `bc8 compress` y `bc8 decompress`, y se compararon con
 `cmp`. Se ejecutó también `bc8_validate` sobre cada contenedor. Los modos se
 leyeron de los registros generados.
 
@@ -154,7 +154,7 @@ registrada `CompressorFirmwareTest` también aprobó casos dirigidos de RUN de
 
 ### Entradas malformadas
 
-Ejecutadas contra `bc8_run decompress`:
+Ejecutadas contra `bc8 decompress`:
 
 - Magic inválido: rechazado por firmware, R0 = 1.
 - Cabecera truncada: rechazada por firmware, R0 = 1.
@@ -176,9 +176,9 @@ Comandos de validación ejecutados desde el entorno Linux/WSL:
 ```bash
 cmake --build build-linux -j2
 ctest --test-dir build-linux --output-on-failure
-./build-linux/bc8_run compress input.bin output.bc8
+./build-linux/bc8 compress input.bin output.bc8
 ./build-linux/bc8_validate output.bc8
-./build-linux/bc8_run decompress output.bc8 recovered.bin
+./build-linux/bc8 decompress output.bc8 recovered.bin
 cmp input.bin recovered.bin
 ```
 

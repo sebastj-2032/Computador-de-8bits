@@ -77,7 +77,7 @@ decoder.h ──► cpu.h
   **PC** (inicia en `0x000`) y **banderas Z, C, N, V**.
   Lectura combinatoria de GPR/AR y escritura síncrona en flanco de reloj.
 - **Se conecta con:** Es instanciado y cableado por `cpu.h`
-  (`bind_registers()`); usa constantes de `hardware/common/types.h`.
+  (`bind_registers()`); usa constantes de `hardware/comun/tipos.h`.
 - **Sección del computador:** **Registros / estado del CPU**
   (memoria interna del procesador).
 
@@ -93,7 +93,7 @@ decoder.h ──► cpu.h
   **No ejecuta ni es sintetizable.**
 - **Se conecta con:** Es usado por `cpu.h` (`isa::decode`,
   `instruction_length`) y por `assembler.h`. Se apoya en tipos de
-  `hardware/common/types.h`.
+  `hardware/comun/tipos.h`.
 - **Sección del computador:** **ISA / decodificación de instrucciones**
   (define el formato del lenguaje máquina).
 
@@ -103,7 +103,7 @@ decoder.h ──► cpu.h
   centinela `0x3FF`) y que los saltos apunten al inicio real de una instrucción.
   **Solo produce bytes**, no carga ni ejecuta.
 - **Se conecta con:** Depende de `decoder.h`; alimenta a herramientas
-  (`tools/bc8_run.cpp`, `bc8_validate.cpp`), firmware y tests.
+  (`tools/ejecutor_bc8.cpp`, `bc8_validate.cpp`), firmware y tests.
 - **Sección del computador:** **Software / herramienta de ISA**
   (cadena de compilación, no hardware).
 

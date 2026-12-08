@@ -24,10 +24,10 @@ un visor gráfico porque `gtkwave` no está instalado en el entorno.
 ## 2. Cómo se calculan las métricas
 
 Referencias: el ciclo principal y su cronómetro están en
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L304), la ventana de medida en
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L317), la impresión de resultados en
-[`bc8_run.cpp`](../../tools/bc8_run.cpp#L395) y el periodo de reloj de 10 ns
-(100 MHz simulados) en [`types.h`](../../hardware/common/types.h#L125).
+[`ejecutor_bc8.cpp`](../../tools/ejecutor_bc8.cpp#L304), la ventana de medida en
+[`ejecutor_bc8.cpp`](../../tools/ejecutor_bc8.cpp#L317), la impresión de resultados en
+[`ejecutor_bc8.cpp`](../../tools/ejecutor_bc8.cpp#L395) y el periodo de reloj de 10 ns
+(100 MHz simulados) en [`types.h`](../../hardware/comun/tipos.h#L125).
 
 | Métrica mostrada | Cálculo y significado |
 |---|---|
@@ -116,8 +116,8 @@ fixture nuevo quedó definido y sus tres repeticiones dieron ciclos idénticos.
 
 ## 5. Validación y utilidad de VCD
 
-`bc8_run` registra 25 señales con `sc_trace` en
-[`add_trace_signals`](../../tools/bc8_run.cpp#L84). Las declaraciones
+`bc8` registra 25 señales con `sc_trace` en
+[`add_trace_signals`](../../tools/ejecutor_bc8.cpp#L84). Las declaraciones
 corresponden a señales reales del reloj, puertos conectados o `sc_signal` de
 la CPU:
 

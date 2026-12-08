@@ -17,7 +17,7 @@ cmake --build build-linux -j2
 ctest --test-dir build-linux --output-on-failure   # 18 tests
 ```
 - Run a single test with an anchored name: `ctest --test-dir build-linux -R '^Adder8Test$' --output-on-failure`. Without `^...$`, `-R Adder8Test` also matches `RippleCarryAdder8Test`.
-- The CLI executable is `build-linux/bc8` (`./build-linux/bc8 --help`). The CMake target is `bc8_run`, but `OUTPUT_NAME` is `bc8`; it is never installed or added to `PATH`.
+- The CLI executable is `build-linux/bc8` (`./build-linux/bc8 --help`). The CMake target is also `bc8`; it is never installed or added to `PATH`.
 
 ## Windows / WSL gotchas
 - Native Windows binaries (`build\bc8.exe`, `bc8_win.exe`) may be blocked by Smart App Control (`STATUS_IMAGE_BLOCKED_BY_POLICY`). Do not rely on them; compile and run the ELF binaries in WSL.
@@ -32,10 +32,10 @@ ctest --test-dir build-linux --output-on-failure   # 18 tests
 
 ## Code conventions and traps
 - Code is header-only and included project-root-relative, e.g. `#include "hardware/cpu/cpu.h"`; CMake puts the project root on the include path.
-- Any executable linking `SystemC::systemc` must define `int sc_main(...)`, not `main`. `bc8_validate` and `test_bc8_format` are the exceptions (plain `main`, no SystemC link).
-- Firmware images are assembled at runtime by `bc8::firmware::assemble_compressor()` / `assemble_decompressor()` through `bc8::isa::Assembler`. Do not replace them with byte blobs; `Assembler::finalize()` validates control-flow targets.
+- Any executable linking `SystemC::systemc` must define `int sc_main(...)`, not `main`. `prueba_formato_bc8` is the exception (plain `main`, no SystemC link).
+- Firmware images are assembled at runtime by `bc8::firmware::ensamblar_compresor()` / `ensamblar_descompresor()` through `bc8::isa::Ensamblador`. Do not replace them with byte blobs; `Ensamblador::finalizar()` validates control-flow targets.
 - New CTest tests go in `tests/CMakeLists.txt`: create the executable, link `SystemC::systemc` when needed, add `${CMAKE_SOURCE_DIR}` as an include directory, and register with `add_test`.
-- CLI help/errors are Spanish and asserted by `tests/integration/test_cli_files.cmake` (`"Uso:"`, `"Que hace cada comando:"`, `"ByteCompress-8 CPU"`). Changing user-facing text can break `CliFileSafetyTest`.
+- CLI help/errors are Spanish and asserted by `tests/integration/prueba_cli_archivos.cmake` (`"Uso:"`, `"Que hace cada comando:"`, `"ByteCompress-8 CPU"`). Changing user-facing text can break `CliFileSafetyTest`.
 - CLI file semantics: existing destinations are rejected unless `--replace`; outputs are written to temporary files and published only after the CPU completes. The integration test covers spaces, empty/large files, and input preservation on failure.
 
 ## Where to read
